@@ -1,0 +1,230 @@
+# IdentityHub AI
+
+**Secure Enterprise Knowledge & Workflow Assistant**
+
+IdentityHub AI is a multi-tenant enterprise AI platform designed to connect employees with their organization's internal knowledge, business data and software systems through intelligent assistants.
+
+The platform combines retrieval-augmented generation (RAG), large language models (LLMs), Model Context Protocol (MCP) and controlled AI agents with enterprise identity management, fine-grained authorization and auditable workflow execution.
+
+Unlike a standalone chatbot, IdentityHub AI is designed to retrieve organization-specific information and interact with business services within the authenticated user's permissions. Sensitive actions require explicit approval before execution.
+
+> **Project status:** In development — documentation and architecture foundation established. Application implementation has not started. The capabilities, technology stack and architecture described below represent the intended system, not completed functionality.
+
+## Business problem
+
+Organizations often distribute their knowledge across documents, databases, internal applications and external services. Employees must search multiple systems to find information or complete routine tasks. Conventional AI assistants can help with discovery but may lack reliable source attribution, enterprise access controls and safeguards for business actions.
+
+IdentityHub AI addresses these challenges through a unified conversational interface designed to:
+
+- Retrieve relevant information from authorized enterprise sources.
+- Generate grounded answers with traceable citations.
+- Integrate AI assistants with existing business APIs and tools.
+- Automate multi-step workflows within controlled execution boundaries.
+- Protect organizational data through identity management, access control and tenant isolation.
+
+## Product capabilities
+
+The following capabilities form the target product scope.
+
+| Capability | Description |
+| --- | --- |
+| Enterprise knowledge assistant | Ask natural-language questions about internal policies, manuals and documents, with source citations or explicit abstention when evidence is insufficient. |
+| Intelligent retrieval | Ingest, chunk, index and search enterprise documents using embeddings, vector search and hybrid retrieval. |
+| Enterprise tool integration | Discover and invoke narrowly scoped business tools through MCP and structured function calling. |
+| Agentic workflows | Execute bounded, multi-step workflows with persisted state, controlled retries and safe recovery. |
+| Human-in-the-loop approval | Present proposed sensitive actions for explicit approval and enforce authorization before execution. |
+| Context and memory | Maintain conversational context and tenant-scoped persistent memory subject to access and retention policies. |
+| Enterprise identity and access | Support SSO, MFA, OAuth 2.0, OpenID Connect, role- and resource-based authorization, and enterprise identity federation. |
+| Multi-tenancy | Isolate documents, tickets, conversations, memory and other resources across organizations. |
+| AI evaluation and observability | Measure retrieval quality, groundedness, tool execution, security regressions, latency and model usage costs. |
+| Auditability | Record relevant access, approvals and business actions through redacted, traceable audit events. |
+
+## Example business scenarios
+
+The reference implementation uses two fictional organizations, **AtlasCo** and **BorealWorks**, with synthetic employees, policies, documents and support tickets.
+
+### 1. Enterprise knowledge discovery
+
+An employee asks: *“What is our company's remote working policy?”*
+
+The assistant retrieves relevant sections from documents the employee is authorized to access, generates a grounded answer and returns citations to the original sources. If no sufficient authorized evidence exists, it abstains rather than inventing an answer.
+
+### 2. Intelligent business data access
+
+An employee asks: *“Show me my open IT support tickets.”*
+
+The model proposes a typed tool call. The AI service validates its arguments and invokes an MCP tool backed by the enterprise API. The Java backend verifies the caller's permissions and tenant context before returning the requested records.
+
+### 3. Controlled workflow automation
+
+An employee asks: *“Create a follow-up ticket for my VPN problem.”*
+
+The assistant retrieves the relevant ticket, prepares the proposed action and presents it for confirmation. The backend verifies approval, current authorization and action details before creating the ticket. The result is recorded and returned to the user. Idempotency and recovery mechanisms protect against duplicate actions during retries or interruptions.
+
+### 4. Tenant isolation
+
+An AtlasCo employee attempts to retrieve BorealWorks documents or support tickets. The trusted application and retrieval layers reject access regardless of what the prompt or model requests.
+
+## System architecture
+
+IdentityHub AI separates identity management, business authorization, AI orchestration and presentation. The architecture is designed to integrate AI with enterprise systems without giving the model independent authority to access data or perform actions.
+
+```mermaid
+flowchart TD
+    USER["Enterprise users"] --> UI["Enterprise AI Portal<br/>React · TypeScript"]
+    UI <-->|"OIDC login / SSO"| KC["Identity & Access Management<br/>Keycloak · OAuth 2.0 · OIDC · MFA"]
+    UI -->|"Authenticated API requests"| API
+    API -.->|"Trusted issuer / JWKS"| KC
+
+    subgraph BACKEND["Enterprise application services"]
+        API["Enterprise API<br/>Java · Spring Boot · Spring Security<br/>Business authorization · Approvals · Audit"]
+        AI["AI Orchestration Service<br/>Python · FastAPI<br/>LLM integration · Agents · Memory"]
+        API <-->|"Authenticated service calls / scoped delegation"| AI
+        MCP["MCP Tool Adapter<br/>Typed tools · Validated execution"]
+        AI -->|"MCP tool calls"| MCP
+        MCP -->|"Authorized business API calls"| API
+        RAG["Knowledge Retrieval<br/>Ingestion · Embeddings · Hybrid RAG<br/>Tenant and document access filtering"]
+        AI <--> RAG
+    end
+
+    API <-->|"Business data / durable approvals"| DB[("PostgreSQL<br/>Business storage")]
+    AI <-->|"Scoped memory / workflow checkpoints"| STATE[("AI state storage<br/>PostgreSQL")]
+    RAG <-->|"Authorized retrieval"| VECTOR[("Knowledge index<br/>PostgreSQL · pgvector")]
+    AI <-->|"Bounded inference / structured outputs"| LLM["LLM Provider<br/>OpenAI · Azure OpenAI · Alternatives"]
+    RAG -.-> GRAPH["Optional graph retrieval<br/>Neo4j · GraphRAG"]
+
+    OPS["Infrastructure & Operations<br/>Docker · CI/CD · OpenTelemetry<br/>Prometheus · Grafana"]
+    OPS -.-> API
+    OPS -.-> AI
+    OPS -.-> KC
+
+    classDef identity fill:#e8f4ec,stroke:#39845a,color:#173d27
+    classDef backend fill:#e8f0fa,stroke:#4978ac,color:#193955
+    classDef ai fill:#f1eafa,stroke:#9270c4,color:#382353
+    classDef storage fill:#f7f0e2,stroke:#aa874b,color:#493719
+    classDef optional fill:#f3f4f6,stroke:#8b919a,color:#374151,stroke-dasharray:5 4
+    class KC identity
+    class API,MCP backend
+    class AI,RAG,LLM ai
+    class DB,STATE,VECTOR storage
+    class GRAPH optional
+```
+
+*Target logical architecture. Service boundaries, delegation mechanisms, storage ownership and deployment topology are subject to architectural validation. The MCP adapter and retrieval component are logical components, not necessarily independently deployed services. PostgreSQL stores are logical ownership boundaries and may share a local instance with distinct database roles. Optional graph retrieval is conditional.*
+
+### Component responsibilities
+
+| Component | Responsibility |
+| --- | --- |
+| Enterprise AI Portal | Conversational interface, source citations, workflow status and approval interactions. |
+| Keycloak | Authentication, identity federation, SSO, MFA and token issuance. |
+| Enterprise API | Business rules, resource and tenant authorization, transactional operations, durable approvals and business audit events. |
+| AI Orchestration Service | Provider integration, prompt/context construction, structured outputs, retrieval orchestration, bounded agents and conversation management. |
+| MCP Tool Adapter | Narrow, typed business capabilities exposed through MCP; delegates authoritative authorization and business execution to the enterprise API. |
+| Knowledge Retrieval | Document ingestion, chunking, indexing, access-filtered retrieval, provenance and citations. |
+| Persistence | Business records, vector indexes and AI workflow state with explicit ownership and restricted database access. |
+| Infrastructure & Operations | Reproducible environments, automated verification, deployment, monitoring and tracing. |
+
+## AI engineering
+
+### Retrieval-augmented generation
+
+The retrieval pipeline is designed to process synthetic enterprise documents, generate embeddings, index content and retrieve relevant evidence using semantic and keyword search. Tenant and document-level permissions must be enforced before retrieved content reaches the model. Answers should cite the actual evidence used or abstain when evidence is insufficient.
+
+### Tool calling and MCP
+
+Language models can propose structured tool calls, but trusted code validates tool names, argument schemas and execution constraints. MCP provides a standardized interface for interacting with enterprise capabilities. The enterprise API remains responsible for authorization and business operations; MCP is not a substitute for access control.
+
+### Agents and workflow automation
+
+Agents coordinate bounded sequences of retrieval, reasoning and tool execution. The workflow engine is designed to manage state, execution budgets, approval requirements, retries and recovery. Durable business writes remain under backend control.
+
+### Evaluation
+
+Evaluation is designed into the system from the first capability. Versioned synthetic cases and deterministic tests cover answer grounding, citation correctness, retrieval quality, structured output validation, tool selection and authorization failures. Explicitly authorized live-model evaluations complement these tests and measure quality, latency and usage cost.
+
+## Security and trust model
+
+**The AI model proposes; trusted application code authorizes and executes.**
+
+- **Identity:** Keycloak authenticates users and issues tokens; resource servers verify trusted issuer, audience, signature, lifetime and applicable authorization constraints.
+- **Tenant isolation:** Verified identity and resource policy determine access. Model-generated tenant identifiers or tool arguments cannot grant permissions.
+- **Secure delegation:** Internal calls require authenticated service identity and trustworthy scoped user delegation. Service credentials alone do not authorize impersonation.
+- **Retrieval security:** Enforce access permissions before model context construction and when accessing citations, memory, caches or resumed workflows.
+- **AI safety:** Treat retrieved content, prompts, model output and tool results as untrusted. Validate outputs and constrain tool access, network access, execution budgets and outbound data.
+- **Approval integrity:** Bind approvals to the user, tenant, exact action and expiry; recheck current permissions and relevant resource state at execution.
+- **Data protection and audit:** Keep credentials and user tokens out of model prompts and logs. Apply retention and deletion policies to documents, embeddings, conversations, checkpoints and traces.
+
+Security controls are intended to be verified through positive and negative tests, including cross-tenant access, prompt injection, revoked permissions and forged or expired approvals. Passing a finite test suite does not establish universal security guarantees.
+
+## Technology stack
+
+The following is the target technology direction. Runtime versions and dependencies will be selected and pinned during implementation.
+
+| Layer | Planned technologies |
+| --- | --- |
+| Frontend | React, TypeScript, Vite |
+| Enterprise backend | Java, Spring Boot, Spring Security, REST APIs |
+| Identity management | Keycloak, OAuth 2.0, OIDC, JWT/JWKS, PKCE, MFA, SAML and custom Java SPIs |
+| AI service | Python, FastAPI, Pydantic, direct model SDKs |
+| AI integration | LLM APIs, structured outputs, function calling, MCP, JSON-RPC |
+| Data and retrieval | PostgreSQL, pgvector, embeddings, semantic and hybrid search |
+| Testing and evaluation | JUnit, Pytest, Testcontainers, versioned AI evaluation datasets |
+| Local infrastructure and CI | Docker, Docker Compose, GitHub Actions |
+| Observability | OpenTelemetry, Prometheus, Grafana |
+
+**Conditional extensions:** LangGraph for durable agent orchestration, Spring AI for Java-native AI integration, Neo4j/GraphRAG for relationship-aware retrieval, Redis/Infinispan for caching, Kafka for event-driven communication, Kubernetes and Azure/AWS for deployment. These will be introduced only when justified by the architecture and measurable requirements.
+
+## Repository structure
+
+The following is the intended layout. Directories are introduced incrementally as their components are implemented.
+
+```text
+IdentityHub/
+├── README.md
+├── .gitignore
+├── docs/
+│   ├── architecture.md
+│   └── decisions/
+├── services/
+│   ├── enterprise-api/     # Java / Spring Boot
+│   └── ai-service/         # Python / FastAPI
+├── keycloak/
+│   ├── realm-config/
+│   └── providers/          # Java identity extensions
+├── frontend/               # React / TypeScript
+├── data/
+│   └── synthetic/
+├── tests/
+│   ├── e2e/
+│   └── evaluation/
+├── infra/
+│   ├── compose/
+│   └── kubernetes/         # Conditional deployment extension
+└── .github/
+    └── workflows/
+```
+
+## Implementation roadmap
+
+| Milestone | Target deliverable |
+| --- | --- |
+| AI integration and tools | Structured model responses and a local assistant interacting with typed tools through MCP. |
+| Enterprise API and IAM | Java business APIs, Keycloak authentication, secure service integration and tenant-aware authorization. |
+| Enterprise knowledge | Document ingestion, hybrid RAG, access-filtered retrieval and verifiable citations. |
+| Workflow automation | Stateful agents, conversational memory, approval enforcement and safe recovery. |
+| Advanced retrieval and evaluation | Measured retrieval quality, security regression tests and assessment of graph-enhanced retrieval. |
+| Product integration and operations | Enterprise portal, advanced IAM extensions, reproducible deployment, automated tests and monitoring. |
+
+## Getting started
+
+The repository currently contains the documentation foundation. Application setup, environment configuration, run commands and API examples will be documented alongside the first runnable implementation. There is no application to launch yet.
+
+## Project documentation
+
+- [System architecture](docs/architecture.md) — technical design, trust boundaries and proposed mechanisms.
+- [Architecture decision records](docs/decisions/) — architectural alternatives, decisions and trade-offs.
+
+## Project scope
+
+IdentityHub AI is an enterprise knowledge and workflow assistant under development, designed around realistic AI and identity management requirements. It uses fictional organizations and synthetic business data. It does not claim live customers, production-scale operation or compliance certification.

@@ -1,0 +1,80 @@
+# IntelliJ and local editor state
+.idea/
+*.iml
+.vscode/
+
+# Java/Maven build output (keep Maven wrapper and build definitions trackable)
+target/
+out/
+*.class
+
+# Python environments, bytecode, caches and package output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.pyright/
+.ruff_cache/
+.tox/
+.nox/
+*.egg-info/
+.eggs/
+.ipynb_checkpoints/
+build/
+dist/
+
+# Node.js / TypeScript generated output (keep dependency lockfiles)
+node_modules/
+.vite/
+*.tsbuildinfo
+
+# Generated test coverage and local reports
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+playwright-report/
+test-results/
+
+# Local AI artifacts: uploads, models, indexes, memory and raw evaluation runs
+# Keep data/synthetic/ and curated tests/evaluation/ fixtures/baselines trackable.
+/data/local/
+/.cache/
+/artifacts/local/
+
+# Local config and credentials; examples must contain placeholders only
+.env
+.env.*
+!.env.example
+.secrets/
+credentials.json
+credentials.local.json
+service-account*.json
+*secrets*.json
+mcp.local.json
+mcp.local.*.json
+.npmrc.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Repository-local cloud/cluster credentials (not deployment source)
+/.aws/
+/.azure/
+/.kube/
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Temporary local files
+*.tmp
+*.bak
