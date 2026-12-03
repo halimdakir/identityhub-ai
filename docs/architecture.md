@@ -1,7 +1,8 @@
 # IdentityHub AI — Architecture
 
-**Updated:** 2026-12-02  
-**Scope:** Accepted project boundaries and proposed system design. No application implementation exists.
+**Updated:** 2026-12-03
+
+**Scope:** Accepted project boundaries, the initial AI component decision and proposed system design. The current Python implementation covers bounded request validation.
 
 The [product overview](../README.md) describes business scenarios, target capabilities and implementation status. This document details component responsibilities, security boundaries and unresolved implementation decisions. Use the [ADR template](decisions/0000-template.md) when a consequential mechanism is selected.
 
@@ -11,11 +12,11 @@ The [product overview](../README.md) describes business scenarios, target capabi
 |---|---|
 | Accepted project requirements and boundaries | Keycloak owns identity management. Java owns business authorization, durable actions and approval enforcement; Python owns AI orchestration without independent authorization authority. Tenant isolation and explicit approval of agent-requested business writes are required. |
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
-| Accepted ADRs | None. The repository currently contains an ADR template only; the proposed mechanisms below require decisions before implementation. |
-| Implemented functionality | Documentation and ignore rules only. No application services, authentication, retrieval, tools, agents or infrastructure have been implemented. |
-| Verified results | There are no application test, security, performance, deployment or live-model results. Dependency compatibility has not been verified. |
+| Accepted ADRs | [ADR-0002](decisions/0002-offline-ticket-classification.md) accepts the initial asynchronous offline ticket-classification design. Other mechanisms below remain proposed. |
+| Implemented functionality | Python package scaffold, pinned isolated dependencies, immutable size-limit configuration and request validation with configurable character limits. Providers, response validation, classification and exposed services remain pending. |
+| Verified results | Latest offline unit run: 105 passing tests for configuration and request validation. Earlier setup checks verified dependency compatibility and a scaffold wheel build. No live-model, classification, deployment or production security/performance results. |
 
-The diagram and requirements below describe intended behavior. Component code, concrete API contracts, pinned dependencies and operational verification remain pending.
+The diagram and requirements below describe intended system behavior. The Python request-validation contract and dependency pins are implemented; service APIs and end-to-end operational verification remain pending.
 
 ## Product scope and engineering requirements
 
@@ -114,12 +115,12 @@ Threat modeling begins with each new boundary. Security regression testing, eval
 
 The selected split pairs Java/Spring business APIs and transactions with Python model integration and retrieval orchestration. It adds interservice contracts, authentication and tracing requirements while keeping business authority in Java. An all-Java implementation would reduce runtime and interservice complexity; an all-Python implementation could also consolidate deployment but would replace the selected Java/Spring business layer. Neither alternative removes the need to separate business authorization from AI orchestration. Changes require an architectural decision supported by technical and operational evidence.
 
-The following proposed ADR topics cover unresolved product design questions. None has an accepted ADR yet; record decisions when the requirements and alternatives are concrete.
+The following ADR topics include unresolved product design questions. ADR-0002 accepts the initial offline provider abstraction and asynchronous design; live-provider selection and integration remain pending. Record further decisions when their requirements and alternatives are concrete.
 
-| Planned ADR | Decision to resolve and meaningful alternative |
+| ADR topic | Decision to resolve and meaningful alternative |
 |---|---|
 | 0001 — Scope and boundaries | Document the accepted responsibility split and decide process/API boundaries; compare one Java API plus one Python service with further decomposition and single-language alternatives |
-| 0002 — Provider adapter | Provider/runtime versions, data handling, budget and failure contract; direct SDK versus an orchestration framework |
+| 0002 — Provider adapter | Initial offline design accepted; live-provider SDK, data handling and operational budgets remain to be selected and verified against a framework-based alternative |
 | 0003 — Tool integration | Direct functions/REST versus MCP adapter; compatible specification/SDK, transport, discovery and tool authorization |
 | 0004 — Identity/tenant model | Shared realm versus realm per tenant; membership/ACL authority, scoped delegation, revocation and browser authentication |
 | 0005 — RAG data model | PostgreSQL/pgvector/full-text versus separate vector storage; schema/role ownership, migrations, ACL propagation and row-level security |
@@ -127,11 +128,11 @@ The following proposed ADR topics cover unresolved product design questions. Non
 | 0007 — Graph adoption | Relational joins/hybrid retrieval versus Neo4j/GraphRAG on a labeled relationship question set; keep/reject based on evidence |
 | 0008 — Operations | Compose and CI first; workload, latency, cost and availability targets; criteria and authorization for Kubernetes/cloud, backups and eventing |
 
-Runtime and dependency versions, including MCP specification/SDK compatibility, have not been verified or pinned. Validate official release documentation, compatibility and security support before introducing dependencies; record tested versions and integration results.
+Python 3.11.9 and the initial module's pinned dependencies have been verified locally. Other runtime/dependency choices, including MCP specification/SDK compatibility, remain pending. Validate official release documentation, compatibility and security support before introducing dependencies; record tested versions and integration results.
 
 ## Implementation milestones and repository structure
 
-Introduce directories with their first implementation artifacts. The repository currently contains documentation and ignore rules; the application and infrastructure paths below are targets.
+Introduce directories with their first implementation artifacts. Documentation, ignore rules and the initial Python request-validation package exist; the remaining application and infrastructure paths below are targets.
 
 | Timing | Paths and purpose |
 |---|---|

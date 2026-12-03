@@ -8,7 +8,7 @@ The platform combines retrieval-augmented generation (RAG), large language model
 
 Unlike a standalone chatbot, IdentityHub AI is designed to retrieve organization-specific information and interact with business services within the authenticated user's permissions. Sensitive actions require explicit approval before execution.
 
-> **Project status:** In development — documentation and architecture foundation established. Application implementation has not started. The capabilities, technology stack and architecture described below represent the intended system, not completed functionality.
+> **Project status:** In development — the Python package, pinned dependencies and bounded request validation are implemented, with 105 offline unit tests passing in the latest verification. Provider integration and ticket classification remain pending. The broader capabilities and architecture below describe the intended system.
 
 ## Business problem
 
@@ -159,7 +159,7 @@ Security controls are intended to be verified through positive and negative test
 
 ## Technology stack
 
-The following is the target technology direction. Runtime versions and dependencies will be selected and pinned during implementation.
+The following is the target technology direction. The initial Python module has verified dependency pins in its [package configuration](services/ai-service/pyproject.toml) and [lockfile](services/ai-service/requirements-dev.lock). Versions for other components remain to be selected and verified.
 
 | Layer | Planned technologies |
 | --- | --- |
@@ -218,7 +218,15 @@ IdentityHub/
 
 ## Getting started
 
-The repository currently contains the documentation foundation. Application setup, environment configuration, run commands and API examples will be documented alongside the first runnable implementation. There is no application to launch yet.
+The initial Python package contains immutable size-limit configuration and request models with configurable input bounds. Providers, ticket classification and CLI/HTTP entry points are not implemented yet.
+
+The dependency lock targets CPython 3.11 on Windows x64; the verified local interpreter is Python 3.11.9. With the module's isolated `.venv` and locked dependencies installed, run the current tests from the repository root:
+
+```powershell
+.\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
+```
+
+The latest recorded run passed all 105 tests. See [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) for the accepted design, implemented scope and remaining work.
 
 ## Project documentation
 
