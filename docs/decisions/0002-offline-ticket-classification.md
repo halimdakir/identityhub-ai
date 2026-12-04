@@ -3,7 +3,7 @@
 - **Date:** 2026-12-03
 - **Status:** Accepted
 - **Acceptance:** The project owner approved the component design, with asynchronous provider/classifier methods, configurable limits and incremental timeout/cancellation handling.
-- **Implementation status:** Package scaffold, pinned local dependencies, size-limit configuration, bounded request validation, classification schema with configurable summary bounds, asynchronous provider protocol, explicit error types and deterministic fake responses and failures implemented and verified. Raw-response parsing and classifier orchestration remain pending.
+- **Implementation status:** The in-process async classifier uses the validated request and result models and enforces the raw UTF-8 response limit before parsing. The success path has been verified with the deterministic provider. Error translation, deadlines and cancellation tests are planned.
 
 ## Context and problem
 
@@ -52,7 +52,7 @@ Inject validated, application-owned size limits. Defaults are 4,000 characters f
 
 Normal request construction enforces the defaults. Application code supplies custom limits with `ModelRequest.model_validate(data, context=limits)`, keeping configuration outside the request payload. Both request and limit instances are revalidated when passed through validation. Request length uses Python's `len()` (Unicode code points), including surrounding whitespace; accepted text is preserved. These checks are synchronous.
 
-`TicketClassification` uses `Literal` types to restrict category and priority while retaining ordinary string values. Enum classes are a viable alternative when named members or associated behavior are needed. All three fields are required; unknown fields, wrong types and unsupported labels are rejected. The result is immutable under ordinary reassignment. Summary validation strips surrounding whitespace, rejects blank text and applies the configured limit to the normalized string using Unicode code-point length. Application code supplies overrides through `TicketClassification.model_validate(data, context=limits)`; existing results and supplied limit objects are revalidated. Summary text is omitted from ordinary object displays and input values are hidden in displayed validation errors; serialized results and structured error details still require careful handling. Raw response byte bounds remain the future parser's responsibility.
+`TicketClassification` uses `Literal` types to restrict category and priority while retaining ordinary string values. Enum classes are a viable alternative when named members or associated behavior are needed. All three fields are required; unknown fields, wrong types and unsupported labels are rejected. The result is immutable under ordinary reassignment. Summary validation strips surrounding whitespace, rejects blank text and applies the configured limit to the normalized string using Unicode code-point length. Application code supplies overrides through `TicketClassification.model_validate(data, context=limits)`; existing results and supplied limit objects are revalidated. Summary text is omitted from ordinary object displays and input values are hidden in displayed validation errors; serialized results and structured error details still require careful handling. The classifier checks the raw UTF-8 byte limit before passing JSON to this model.
 
 ## Rationale and alternatives
 
@@ -76,7 +76,7 @@ A synthetic broken-keyboard fixture supplies a schema-valid `NETWORK` classifica
 
 Dependency setup verified Pydantic 2.14.4, pytest 9.2.0, pytest-asyncio 1.5.0, pip 26.3 and setuptools 84.2.1, with all required transitive dependencies pinned and hashed. Installed versions match the lock, `pip check` reports no conflicts, two temporary offline toolchain smoke tests pass, and the scaffold builds as a wheel without network access. These checks do not verify classification behavior.
 
-Size-limit configuration has 39 passing offline regression cases covering the specified defaults, independent overrides, positive-integer boundaries, rejection of coercible or invalid types, unknown fields and reassignment. Raw response byte enforcement remains pending; the classification model enforces normalized summary length.
+Size-limit configuration has 39 passing offline regression cases covering the specified defaults, independent overrides, positive-integer boundaries, rejection of coercible or invalid types, unknown fields and reassignment.
 
 Basic request validation has 41 passing offline cases. All three sections are required, strictly typed strings and non-blank. Accepted text is preserved, including whitespace; unknown fields and ordinary reassignment are rejected. Instruction-like user text remains in its own field, which does not establish model resistance to prompt injection. Ordinary request displays and displayed validation errors omit field payloads in the tested cases; serialized requests and structured error details still require careful handling and must not be logged as raw content.
 
@@ -88,7 +88,9 @@ Fake response behavior adds 12 passing cases: exact text preservation for JSON, 
 
 Fake failures add 12 passing cases covering configured error classes, failed-attempt tracking, displayed error privacy, fresh exceptions on repeat failures, independent provider instances, empty success responses and rejection of missing, conflicting or invalid error configuration.
 
-Classification validation adds 53 passing cases: 41 for allowed combinations, normalization, missing/extra/invalid fields, immutability, ordinary displays and the semantically wrong fixture; 12 for default/custom summary boundaries, trimmed Unicode length, trusted configuration context, payload attempts to override limits, instance/configuration revalidation and displayed size-error privacy. The latest offline suite passes 193 tests. No static type checker, live provider, bounded raw-response parser, classifier workflow, deadline or cancellation handling has been exercised. These deterministic checks do not establish classification quality or real-model resistance to prompt injection.
+Classification validation adds 53 passing cases: 41 for allowed combinations, normalization, missing/extra/invalid fields, immutability, ordinary displays and the semantically wrong fixture; 12 for default/custom summary boundaries, trimmed Unicode length, trusted configuration context, payload attempts to override limits, instance/configuration revalidation and displayed size-error privacy.
+
+The offline suite passes 195 tests. Two integration tests exercise the classifier with separated request fields, a single awaited provider call, normalized summary text and custom input, summary and byte limits.
 
 ## When to reconsider
 

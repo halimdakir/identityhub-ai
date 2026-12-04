@@ -8,7 +8,7 @@ The platform combines retrieval-augmented generation (RAG), large language model
 
 Unlike a standalone chatbot, IdentityHub AI is designed to retrieve organization-specific information and interact with business services within the authenticated user's permissions. Sensitive actions require explicit approval before execution.
 
-> **Project status:** In development — the Python package provides bounded request validation, a validated classification model, an asynchronous provider contract, explicit errors and a deterministic offline fake. The latest verification passed 193 tests using pinned dependencies. Raw-response parsing and classifier orchestration remain pending. The broader capabilities and architecture below describe the intended system.
+> **Project status:** In development. The in-process Python classifier accepts ticket text and returns a validated classification through an injected asynchronous provider. Offline tests exercise this flow using synthetic tickets and deterministic responses.
 
 ## Business problem
 
@@ -218,7 +218,7 @@ IdentityHub/
 
 ## Getting started
 
-The initial Python package contains immutable size-limit configuration, bounded request models, a classification model with allowed category/priority values and a bounded summary, an asynchronous provider protocol, fixed-message error types and a configurable offline fake provider. The fake returns fixed text or raises a configured provider error, recording each attempt and its most recent request. Raw-response parsing, classifier orchestration and CLI/HTTP entry points are not implemented yet. Schema validation checks structure; a structurally valid classification can still be incorrect.
+Construct `TicketClassifier` with a provider, company policy and optional `ClassificationLimits`. Call `await classifier.classify(ticket_text)` to build the request, await one provider call and validate the returned JSON against `TicketClassification`. The classifier enforces the UTF-8 response byte limit before parsing.
 
 The dependency lock targets CPython 3.11 on Windows x64; the verified local interpreter is Python 3.11.9. With the module's isolated `.venv` and locked dependencies installed, run the current tests from the repository root:
 
@@ -226,7 +226,7 @@ The dependency lock targets CPython 3.11 on Windows x64; the verified local inte
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The latest recorded run passed all 193 tests. See [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) for the accepted design, implemented scope and remaining work.
+The latest recorded run passed all 195 tests. See [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) for the accepted design, implemented scope and remaining work.
 
 ## Project documentation
 
