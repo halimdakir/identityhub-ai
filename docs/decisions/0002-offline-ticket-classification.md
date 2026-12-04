@@ -3,7 +3,7 @@
 - **Date:** 2026-12-03
 - **Status:** Accepted
 - **Acceptance:** The project owner approved the component design, with asynchronous provider/classifier methods, configurable limits and incremental timeout/cancellation handling.
-- **Implementation status:** The in-process async classifier uses the validated request and result models and enforces the raw UTF-8 response limit before parsing. The success path has been verified with the deterministic provider. Error translation, deadlines and cancellation tests are planned.
+- **Implementation status:** The in-process async classifier uses the validated request and result models and enforces the raw UTF-8 response limit before parsing. Offline tests cover successful classifications and typed input, provider and response failures. Deadline enforcement and caller cancellation tests are planned.
 
 ## Context and problem
 
@@ -42,7 +42,7 @@ Use a `src/identityhub_ai/` package with module-local tests. The approved contra
 
 Each instance starts with `call_count=0` and `last_request=None`. Every executed call increments the count and replaces the recorded request before returning or raising. Failure mode creates a fresh exception each time, avoiding reuse of exception objects and their accumulated tracebacks. Selecting `ProviderTimeoutError` simulates that error category only; it does not enforce a deadline. The async method completes without I/O or an artificial delay. Ordinary object displays omit payloads; its attributes remain available for synthetic test inspection.
 
-Expected failures share `ClassificationError`: `InvalidInputError`, `ProviderError`, `ProviderTimeoutError` and `InvalidModelResponseError`. `ProviderTimeoutError` specializes `ProviderError`, allowing callers to handle deadline expiry separately or together with provider failures. Their constructors accept no arguments and use fixed messages. This restricts ordinary error messages; chained exceptions and traceback context still require careful handling. Error translation, deadline enforcement and cancellation handling remain pending.
+Expected failures share `ClassificationError`: `InvalidInputError`, `ProviderError`, `ProviderTimeoutError` and `InvalidModelResponseError`. `ProviderTimeoutError` specializes `ProviderError`, allowing callers to handle deadline expiry separately or together with provider failures. Their constructors accept no arguments and use fixed messages. This restricts ordinary error messages; chained exceptions and traceback context still require careful handling. Request validation raises `InvalidInputError` before provider invocation. Invalid response types, sizes, UTF-8 encoding, JSON or fields raise `InvalidModelResponseError`. The classifier suppresses the underlying validation exception in displayed tracebacks. The provider adapter owns translation of its operational failures into `ProviderError`.
 
 Categories are `NETWORK`, `AUTHENTICATION`, `HARDWARE`, `SOFTWARE` and `OTHER`. Priorities are `LOW`, `MEDIUM` and `HIGH`. Reject malformed JSON, unknown values and extra fields without repairing output or substituting a fallback classification.
 
@@ -90,7 +90,7 @@ Fake failures add 12 passing cases covering configured error classes, failed-att
 
 Classification validation adds 53 passing cases: 41 for allowed combinations, normalization, missing/extra/invalid fields, immutability, ordinary displays and the semantically wrong fixture; 12 for default/custom summary boundaries, trimmed Unicode length, trusted configuration context, payload attempts to override limits, instance/configuration revalidation and displayed size-error privacy.
 
-The offline suite passes 195 tests. Two integration tests exercise the classifier with separated request fields, a single awaited provider call, normalized summary text and custom input, summary and byte limits.
+The offline suite passes 208 tests. Two integration tests exercise the classifier with separated request fields, a single awaited provider call, normalized summary text and custom input, summary and byte limits. Thirteen failure cases exercise the classifier boundary.
 
 ## When to reconsider
 
