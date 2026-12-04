@@ -14,7 +14,7 @@ The [product overview](../README.md) describes business scenarios, target capabi
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
 | Accepted ADRs | [ADR-0002](decisions/0002-offline-ticket-classification.md) accepts the initial asynchronous offline ticket-classification design. Other mechanisms below remain proposed. |
 | Implemented functionality | The Python classifier builds a bounded request, awaits the injected provider once, checks the response byte limit and validates the JSON result. The package includes a deterministic fake provider and explicit error types. |
-| Verified results | All 208 offline tests passed, including the classifier flow with synthetic tickets, provider call counts and custom limits and distinct input, provider and response errors. Earlier setup checks verified dependency compatibility and a scaffold wheel build. |
+| Verified results | All 218 offline tests passed, including the classifier flow with synthetic tickets, provider call counts, custom limits, typed errors and provider deadlines. Earlier setup checks verified dependency compatibility and a scaffold wheel build. |
 
 The diagram and requirements below describe intended system behavior. The Python request and classification data contracts and dependency pins are implemented; service APIs and end-to-end operational verification remain pending.
 
