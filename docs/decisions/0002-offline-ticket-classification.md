@@ -3,7 +3,7 @@
 - **Date:** 2026-12-03
 - **Status:** Accepted
 - **Acceptance:** The project owner approved the component design, with asynchronous provider/classifier methods, configurable limits and incremental timeout/cancellation handling.
-- **Implementation status:** Package scaffold, pinned local dependencies, size-limit configuration and bounded request validation implemented and verified. Providers, response validation and classification behavior remain pending.
+- **Implementation status:** Package scaffold, pinned local dependencies, size-limit configuration, bounded request validation, asynchronous provider protocol, explicit error types and deterministic fake responses implemented and verified. Configured provider failures, response validation and classification behavior remain pending.
 
 ## Context and problem
 
@@ -35,6 +35,12 @@ Use a `src/identityhub_ai/` package with module-local tests. The approved contra
 | `TicketClassification` | Pydantic model requiring exactly `category`, `priority` and `summary`; enforce allowed values and a non-empty, whitespace-trimmed string summary. |
 | `TicketClassifier` | Inject the provider, company policy and limits; `async classify(user_input: str) -> TicketClassification` builds the request, awaits one provider call and validates the response. Instructions come from application code. |
 | Explicit errors | Distinguish invalid input, provider failure, provider timeout and invalid model response without exposing payloads. |
+
+`ModelProvider` describes the awaitable method without requiring providers to inherit from it. It is a typing contract, not runtime response validation. The caller must validate returned text, which may contain malformed JSON.
+
+`FakeProvider(response=...)` requires a string and returns it unchanged on each awaited call. Each instance starts with `call_count=0` and `last_request=None`; calls increment the count and replace the recorded request. Empty, malformed and oversized response fixtures are allowed so caller validation can be tested independently. The async method completes without I/O or an artificial delay. Ordinary object displays omit payloads; its attributes remain available for synthetic test inspection.
+
+Expected failures share `ClassificationError`: `InvalidInputError`, `ProviderError`, `ProviderTimeoutError` and `InvalidModelResponseError`. `ProviderTimeoutError` specializes `ProviderError`, allowing callers to handle deadline expiry separately or together with provider failures. Their constructors accept no arguments and use fixed messages. This restricts ordinary error messages; chained exceptions and traceback context still require careful handling. Error translation, deadline enforcement and cancellation handling remain pending.
 
 Categories are `NETWORK`, `AUTHENTICATION`, `HARDWARE`, `SOFTWARE` and `OTHER`. Priorities are `LOW`, `MEDIUM` and `HIGH`. Reject malformed JSON, unknown values and extra fields without repairing output or substituting a fallback classification.
 
@@ -70,7 +76,11 @@ Size-limit configuration has 39 passing offline regression cases covering the sp
 
 Basic request validation has 41 passing offline cases. All three sections are required, strictly typed strings and non-blank. Accepted text is preserved, including whitespace; unknown fields and ordinary reassignment are rejected. Instruction-like user text remains in its own field, which does not establish model resistance to prompt injection. Ordinary request displays and displayed validation errors omit field payloads in the tested cases; serialized requests and structured error details still require careful handling and must not be logged as raw content.
 
-Request size enforcement adds 25 passing offline cases; the full suite passes 105 tests. Coverage includes default and custom boundaries, whitespace and Unicode code-point counting, invalid validation contexts, payload attempts to override limits, revalidation of existing requests and configuration, and payload-free displayed size errors. No provider or response validation has been exercised.
+Request size enforcement adds 25 passing offline cases. Coverage includes default and custom boundaries, whitespace and Unicode code-point counting, invalid validation contexts, payload attempts to override limits, revalidation of existing requests and configuration, and payload-free displayed size errors.
+
+Eleven provider-contract and error cases check the asynchronous method declaration, await test-local providers without shared inheritance, preserve raw malformed text, propagate a typed provider failure, verify fixed error messages and reject payload arguments to error constructors.
+
+Fake response behavior adds 12 passing cases: exact text preservation for JSON, whitespace, malformed, empty and large fixtures; repeatability across different requests; call tracking; separate instance configuration/state; rejection of non-string configuration; and ordinary object displays that omit payloads. The latest offline suite passes 128 tests. No static type checker, live provider, response validation, deadline or cancellation handling has been exercised. The fake's fixed response does not demonstrate classification quality or real-model resistance to prompt injection.
 
 ## When to reconsider
 
