@@ -3,7 +3,7 @@
 - **Date:** 2026-12-03
 - **Status:** Accepted
 - **Acceptance:** The project owner approved the component design, with asynchronous provider/classifier methods, configurable limits and incremental timeout/cancellation handling.
-- **Implementation status:** Package scaffold, pinned local dependencies, size-limit configuration, bounded request validation, asynchronous provider protocol, explicit error types and deterministic fake responses implemented and verified. Configured provider failures, response validation and classification behavior remain pending.
+- **Implementation status:** Package scaffold, pinned local dependencies, size-limit configuration, bounded request validation, asynchronous provider protocol, explicit error types and deterministic fake responses and failures implemented and verified. Response validation and classification behavior remain pending.
 
 ## Context and problem
 
@@ -38,7 +38,9 @@ Use a `src/identityhub_ai/` package with module-local tests. The approved contra
 
 `ModelProvider` describes the awaitable method without requiring providers to inherit from it. It is a typing contract, not runtime response validation. The caller must validate returned text, which may contain malformed JSON.
 
-`FakeProvider(response=...)` requires a string and returns it unchanged on each awaited call. Each instance starts with `call_count=0` and `last_request=None`; calls increment the count and replace the recorded request. Empty, malformed and oversized response fixtures are allowed so caller validation can be tested independently. The async method completes without I/O or an artificial delay. Ordinary object displays omit payloads; its attributes remain available for synthetic test inspection.
+`FakeProvider(response=...)` selects unchanged response text; `FakeProvider(error_type=ProviderError)` selects failure. Exactly one mode is required. Empty strings are valid responses; `None` represents an absent response. The error type must be a `ProviderError` class or subclass constructible without arguments. Missing, conflicting or invalid configuration is rejected during construction. Empty, malformed and oversized response fixtures remain available for caller validation tests.
+
+Each instance starts with `call_count=0` and `last_request=None`. Every executed call increments the count and replaces the recorded request before returning or raising. Failure mode creates a fresh exception each time, avoiding reuse of exception objects and their accumulated tracebacks. Selecting `ProviderTimeoutError` simulates that error category only; it does not enforce a deadline. The async method completes without I/O or an artificial delay. Ordinary object displays omit payloads; its attributes remain available for synthetic test inspection.
 
 Expected failures share `ClassificationError`: `InvalidInputError`, `ProviderError`, `ProviderTimeoutError` and `InvalidModelResponseError`. `ProviderTimeoutError` specializes `ProviderError`, allowing callers to handle deadline expiry separately or together with provider failures. Their constructors accept no arguments and use fixed messages. This restricts ordinary error messages; chained exceptions and traceback context still require careful handling. Error translation, deadline enforcement and cancellation handling remain pending.
 
@@ -80,7 +82,9 @@ Request size enforcement adds 25 passing offline cases. Coverage includes defaul
 
 Eleven provider-contract and error cases check the asynchronous method declaration, await test-local providers without shared inheritance, preserve raw malformed text, propagate a typed provider failure, verify fixed error messages and reject payload arguments to error constructors.
 
-Fake response behavior adds 12 passing cases: exact text preservation for JSON, whitespace, malformed, empty and large fixtures; repeatability across different requests; call tracking; separate instance configuration/state; rejection of non-string configuration; and ordinary object displays that omit payloads. The latest offline suite passes 128 tests. No static type checker, live provider, response validation, deadline or cancellation handling has been exercised. The fake's fixed response does not demonstrate classification quality or real-model resistance to prompt injection.
+Fake response behavior adds 12 passing cases: exact text preservation for JSON, whitespace, malformed, empty and large fixtures; repeatability across different requests; call tracking; separate instance configuration/state; rejection of non-string configuration; and ordinary object displays that omit payloads.
+
+Fake failures add 12 passing cases covering configured error classes, failed-attempt tracking, displayed error privacy, fresh exceptions on repeat failures, independent provider instances, empty success responses and rejection of missing, conflicting or invalid error configuration. The latest offline suite passes 140 tests. No static type checker, live provider, response validation, deadline or cancellation handling has been exercised. The fake does not demonstrate classification quality or real-model resistance to prompt injection.
 
 ## When to reconsider
 

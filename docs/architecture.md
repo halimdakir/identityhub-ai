@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-04
 
-**Scope:** Accepted project boundaries, the initial AI component decision and proposed system design. The current Python implementation covers bounded request validation, an asynchronous provider contract, explicit error types and deterministic offline fake responses.
+**Scope:** Accepted project boundaries, the initial AI component decision and proposed system design. The current Python implementation covers bounded request validation, an asynchronous provider contract, explicit error types and deterministic offline fake responses and failures.
 
 The [product overview](../README.md) describes business scenarios, target capabilities and implementation status. This document details component responsibilities, security boundaries and unresolved implementation decisions. Use the [ADR template](decisions/0000-template.md) when a consequential mechanism is selected.
 
@@ -13,8 +13,8 @@ The [product overview](../README.md) describes business scenarios, target capabi
 | Accepted project requirements and boundaries | Keycloak owns identity management. Java owns business authorization, durable actions and approval enforcement; Python owns AI orchestration without independent authorization authority. Tenant isolation and explicit approval of agent-requested business writes are required. |
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
 | Accepted ADRs | [ADR-0002](decisions/0002-offline-ticket-classification.md) accepts the initial asynchronous offline ticket-classification design. Other mechanisms below remain proposed. |
-| Implemented functionality | Python package scaffold, pinned isolated dependencies, immutable size-limit configuration, bounded request validation, asynchronous provider protocol, explicit error types and configurable fake responses with call tracking. Simulated provider failures, response validation, classification and exposed services remain pending. |
-| Verified results | Latest offline run: 128 passing tests for configuration, request validation, provider contract examples, error construction and fake response behavior. Earlier setup checks verified dependency compatibility and a scaffold wheel build. No live-model, classification, deployment or production security/performance results. |
+| Implemented functionality | Python package scaffold, pinned isolated dependencies, immutable size-limit configuration, bounded request validation, asynchronous provider protocol, explicit error types and configurable fake responses and failures with call tracking. Response validation, classification and exposed services remain pending. |
+| Verified results | Latest offline run: 140 passing tests for configuration, request validation, provider contract examples, error construction and fake success/failure behavior. Earlier setup checks verified dependency compatibility and a scaffold wheel build. No live-model, classification, deployment or production security/performance results. |
 
 The diagram and requirements below describe intended system behavior. The Python request-validation contract and dependency pins are implemented; service APIs and end-to-end operational verification remain pending.
 
