@@ -3,7 +3,7 @@
 - **Date:** 2026-12-03
 - **Status:** Accepted
 - **Acceptance:** The project owner approved the component design, with asynchronous provider/classifier methods, configurable limits and incremental timeout/cancellation handling.
-- **Implementation status:** The in-process async classifier uses the validated request and result models and enforces the raw UTF-8 response limit before parsing. Offline tests cover successful classifications and typed input, provider and response failures. The classifier enforces a cooperative provider deadline. Offline tests verify caller cancellation and redacted classification logs.
+- **Implementation status:** Implemented and verified for offline, in-process use with synthetic tickets on CPython 3.11.9 / Windows x64.
 
 ## Context and problem
 
@@ -70,11 +70,11 @@ Callers must await classification. Async execution adds event-loop and cancellat
 
 ## Verification
 
-Planned tests cover request separation, configurable limit overrides and boundaries, allowed categories/priorities, missing/extra/wrong-type fields, blank summaries, malformed/oversized responses, provider failures, timeouts, caller cancellation and redacted diagnostics.
+The offline regression suite covers request separation, configurable limit overrides and boundaries, allowed categories/priorities, missing/extra/wrong-type fields, blank summaries, malformed/oversized responses, provider failures, timeouts, caller cancellation and redacted diagnostics.
 
 A synthetic broken-keyboard fixture supplies a schema-valid `NETWORK` classification and a non-empty summary. Validation succeeds even though the fixture's expected category is `HARDWARE`. The automated test asserts this mismatch, demonstrating the boundary between structural validity and semantic correctness.
 
-Dependency setup verified Pydantic 2.14.4, pytest 9.2.0, pytest-asyncio 1.5.0, pip 26.3 and setuptools 84.2.1, with all required transitive dependencies pinned and hashed. Installed versions match the lock, `pip check` reports no conflicts, two temporary offline toolchain smoke tests pass, and the scaffold builds as a wheel without network access. These checks do not verify classification behavior.
+Final verification on 2026-12-05 passed all 226 offline tests and confirmed the 14 installed dependency pins and cached dependency wheel hashes against the lock. The package built offline with the pinned backend. The README example ran directly from the resulting wheel and returned the configured `HARDWARE`, `LOW`, `Broken key.` result after one fake provider call. Classification accuracy with a live model remains unmeasured.
 
 Size-limit configuration has 39 passing offline regression cases covering the specified defaults, independent overrides, positive-integer boundaries, rejection of coercible or invalid types, unknown fields and reassignment.
 

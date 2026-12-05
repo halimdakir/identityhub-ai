@@ -1,6 +1,6 @@
 # IdentityHub AI — Architecture
 
-**Updated:** 2026-12-04
+**Updated:** 2026-12-05
 
 **Scope:** Accepted project boundaries, the initial AI component decision and proposed system design. The current Python implementation covers request and classification-model validation, an asynchronous provider contract, explicit error types and an in-process classifier exercised with a deterministic fake.
 
@@ -14,7 +14,7 @@ The [product overview](../README.md) describes business scenarios, target capabi
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
 | Accepted ADRs | [ADR-0002](decisions/0002-offline-ticket-classification.md) accepts the initial asynchronous offline ticket-classification design. Other mechanisms below remain proposed. |
 | Implemented functionality | The Python classifier builds a bounded request, awaits the injected provider once, checks the response byte limit and validates the JSON result. The package includes a deterministic fake provider and explicit error types. |
-| Verified results | All 226 offline tests passed, including the classifier flow with synthetic tickets, provider call counts, custom limits, typed errors, deadlines, cancellation and redacted classification logs. Earlier setup checks verified dependency compatibility and a scaffold wheel build. |
+| Verified results | On 2026-12-05 all 226 synthetic offline tests passed. The installed environment matched the lock and passed dependency compatibility checks. The built wheel ran the documented classifier example in one provider attempt. |
 
 The diagram and requirements below describe intended system behavior. The Python request and classification data contracts and dependency pins are implemented; service APIs and end-to-end operational verification remain pending.
 

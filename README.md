@@ -220,13 +220,27 @@ IdentityHub/
 
 Construct `TicketClassifier` with a provider, company policy and optional `ClassificationLimits`. Call `await classifier.classify(ticket_text)` to build the request, await one provider call and validate the returned JSON against `TicketClassification`. The classifier enforces the UTF-8 response byte limit before parsing.
 
+With the package on the Python import path, this example exercises the classifier offline. The fake supplies the response selected for the synthetic ticket.
+
+```python
+import asyncio
+
+from identityhub_ai.fake_provider import FakeProvider
+from identityhub_ai.ticket_classifier import TicketClassifier
+
+provider = FakeProvider('{"category":"HARDWARE","priority":"LOW","summary":"Broken key."}')
+classifier = TicketClassifier(provider, company_policy="Use LOW for a single broken key.")
+result = asyncio.run(classifier.classify("A key broke on the synthetic test keyboard."))
+print(result.category, result.priority, result.summary)  # HARDWARE LOW Broken key.
+```
+
 The dependency lock targets CPython 3.11 on Windows x64; the verified local interpreter is Python 3.11.9. With the module's isolated `.venv` and locked dependencies installed, run the current tests from the repository root:
 
 ```powershell
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The latest recorded run passed all 226 tests. See [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) for the accepted design, implemented scope and remaining work.
+The verified wheel runs the example above using the locked environment. The full offline suite passes 226 tests. [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) records the component contract, tests and scope.
 
 ## Project documentation
 
