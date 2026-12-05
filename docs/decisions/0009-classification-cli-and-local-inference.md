@@ -11,3 +11,17 @@ The CLI accepts `--provider fake` to select simulation explicitly. The reserved 
 Verify model licensing, hardware fit, artifact identity and client compatibility before selecting a model and dependency pins. Use JSON Schema-constrained generation where the selected runtime and model support it. The classifier still validates returned JSON in application code. Bound the transport response, preserve cancellation and make one provider attempt. A failed real-provider request must surface as a failure.
 
 Benchmark local inference on the intended hardware before choosing an operational provider timeout. Record model identity, settings, cold and warm timings, and available usage for labeled synthetic tickets. Evaluate schema validity and category correctness separately. Model downloads, installation and live runs require their own authorization.
+
+The transport configuration builds the base URL from the fixed IPv4 loopback address and a configurable port. It sets an initial HTTP response envelope limit of 64 KiB. The adapter will apply that limit before decoding the envelope. The classifier separately validates the size and schema of the extracted model reply.
+
+The initial benchmark target is a Windows x64 laptop with an Intel Core i7-1165G7 and 16 GiB RAM. Start with a CPU baseline. The roughly 986 MB weights make this model a reasonable candidate. Loading memory, context memory, latency and classification quality will be measured during the benchmark.
+
+| Component | Pin | Evidence |
+|---|---|---|
+| Python client | HTTPX `0.28.1` | The PyPI metadata supports Python 3.11 and the optional lock adds six wheel pins to the existing development lock. [PyPI metadata](https://pypi.org/project/httpx/0.28.1/) · [Optional lock](../../services/ai-service/requirements-ollama.lock) |
+| Runtime | Ollama `0.40.21`, `ollama-windows-amd64.zip` | Release asset SHA-256 `fa72024c5efea1161a595d09838e045f2a100feb8ab0c01f4d5b3c9d92c64130`. [Official release assets](https://github.com/ollama/ollama/releases/expanded_assets/v0.40.21) |
+| Local model | `qwen2.5:1.5b-instruct-q4_K_M`, Apache-2.0 | Registry manifest SHA-256 `65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b`. The digest covers the manifest for the weights, template and other layers. Check the installed model against this digest before benchmarking. [Ollama model entry](https://ollama.com/library/qwen2.5:1.5b-instruct-q4_K_M) · [Qwen model card](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) |
+
+HTTPX supports asynchronous response streaming so the adapter can enforce the byte cap before parsing. The adapter will disable redirects and environment proxy configuration. Use the local chat API with the classifier's JSON Schema in `format` and an initial output budget of 256 tokens. Run the daemon in local-only mode when authorized. [Structured outputs](https://docs.ollama.com/capabilities/structured-outputs) · [Local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+
+The version choices are verified against published metadata. Installed runtime compatibility, model quality and an operational timeout require a local benchmark.

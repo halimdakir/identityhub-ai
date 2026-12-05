@@ -252,7 +252,7 @@ The dependency lock targets CPython 3.11 on Windows x64; the verified local inte
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The library example above was verified from the classifier wheel. The latest source suite passes 234 offline tests, including the module CLI. [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) records the classifier contract.
+The library example above was verified from the classifier wheel. The latest source suite passes 247 offline tests, including the module CLI and local provider configuration. [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) records the classifier contract.
 
 ## Project documentation
 
