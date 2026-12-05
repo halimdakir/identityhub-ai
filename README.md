@@ -226,7 +226,7 @@ The dependency lock targets CPython 3.11 on Windows x64; the verified local inte
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The latest recorded run passed all 218 tests. See [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) for the accepted design, implemented scope and remaining work.
+The latest recorded run passed all 226 tests. See [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) for the accepted design, implemented scope and remaining work.
 
 ## Project documentation
 

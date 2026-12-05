@@ -1,7 +1,10 @@
 """Classify a ticket through an injected asynchronous provider."""
 
 import asyncio
+import logging
+from time import perf_counter
 from typing import Annotated
+from uuid import uuid4
 
 from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
 
@@ -16,6 +19,8 @@ from identityhub_ai.model_provider import ModelProvider
 from identityhub_ai.model_request import ModelRequest
 from identityhub_ai.ticket_classification import TicketClassification
 
+
+_logger = logging.getLogger(__name__)
 
 _TIMEOUT_SECONDS = TypeAdapter(
     Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)],
@@ -45,8 +50,46 @@ class TicketClassifier:
         )
 
     async def classify(self, user_input: str) -> TicketClassification:
+        request_id = uuid4().hex
+        started = perf_counter()
+        provider_attempts = 0
+        outcome = "unexpected_error"
         try:
-            request = ModelRequest.model_validate(
+            request = self._build_request(user_input)
+            provider_attempts = 1
+            response = await self._generate(request)
+            result = self._validate_response(response)
+            outcome = "success"
+            return result
+        except InvalidInputError:
+            outcome = "invalid_input"
+            raise
+        except ProviderTimeoutError:
+            outcome = "provider_timeout"
+            raise
+        except ProviderError:
+            outcome = "provider_error"
+            raise
+        except InvalidModelResponseError:
+            outcome = "invalid_response"
+            raise
+        except asyncio.CancelledError:
+            outcome = "cancelled"
+            raise
+        finally:
+            _logger.info(
+                "ticket_classification_finished",
+                extra={
+                    "request_id": request_id,
+                    "elapsed_ms": (perf_counter() - started) * 1000,
+                    "provider_attempts": provider_attempts,
+                    "outcome": outcome,
+                },
+            )
+
+    def _build_request(self, user_input: str) -> ModelRequest:
+        try:
+            return ModelRequest.model_validate(
                 {
                     "instructions": _INSTRUCTIONS,
                     "company_policy": self._company_policy,
@@ -56,9 +99,6 @@ class TicketClassifier:
             )
         except ValidationError:
             raise InvalidInputError() from None
-
-        response = await self._generate(request)
-        return self._validate_response(response)
 
     async def _generate(self, request: ModelRequest) -> str:
         deadline = asyncio.timeout(self._provider_timeout_seconds)

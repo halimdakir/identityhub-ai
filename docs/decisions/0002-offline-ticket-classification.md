@@ -3,7 +3,7 @@
 - **Date:** 2026-12-03
 - **Status:** Accepted
 - **Acceptance:** The project owner approved the component design, with asynchronous provider/classifier methods, configurable limits and incremental timeout/cancellation handling.
-- **Implementation status:** The in-process async classifier uses the validated request and result models and enforces the raw UTF-8 response limit before parsing. Offline tests cover successful classifications and typed input, provider and response failures. The classifier enforces a cooperative provider deadline. Caller cancellation tests are planned.
+- **Implementation status:** The in-process async classifier uses the validated request and result models and enforces the raw UTF-8 response limit before parsing. Offline tests cover successful classifications and typed input, provider and response failures. The classifier enforces a cooperative provider deadline. Offline tests verify caller cancellation and redacted classification logs.
 
 ## Context and problem
 
@@ -90,7 +90,9 @@ Fake failures add 12 passing cases covering configured error classes, failed-att
 
 Classification validation adds 53 passing cases: 41 for allowed combinations, normalization, missing/extra/invalid fields, immutability, ordinary displays and the semantically wrong fixture; 12 for default/custom summary boundaries, trimmed Unicode length, trusted configuration context, payload attempts to override limits, instance/configuration revalidation and displayed size-error privacy.
 
-The offline suite passes 218 tests. Two integration tests exercise the classifier with separated request fields, a single awaited provider call, normalized summary text and custom input, summary and byte limits. Thirteen failure cases exercise the classifier boundary.
+The offline suite passes 226 tests. Two integration tests exercise the classifier with separated request fields, a single awaited provider call, normalized summary text and custom input, summary and byte limits. Thirteen failure cases exercise the classifier boundary.
+
+Each classification emits a completion record at INFO through the standard Python logger. Structured fields carry a generated request ID, elapsed milliseconds, provider attempts and a fixed outcome label. The application controls log handlers and formatting. Ticket, policy and response content and exception details stay out of this record. The current provider contract supplies response text only, so provider usage and cost fields are deferred.
 
 `TicketClassifier` accepts a keyword-only `provider_timeout_seconds` setting, defaulting to 5 seconds. It requires a positive finite duration. Each provider attempt gets its own `asyncio.timeout()` scope. Expiry raises `ProviderTimeoutError`, including when the provider suppresses the signal and returns late. An earlier transport-level `TimeoutError` is reported as `ProviderError` with a fixed message. Request validation and response parsing take place outside the deadline.
 
