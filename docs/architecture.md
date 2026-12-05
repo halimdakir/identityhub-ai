@@ -12,7 +12,7 @@ The [product overview](../README.md) describes business scenarios, target capabi
 |---|---|
 | Accepted project requirements and boundaries | Keycloak owns identity management. Java owns business authorization, durable actions and approval enforcement; Python owns AI orchestration without independent authorization authority. Tenant isolation and explicit approval of agent-requested business writes are required. |
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
-| Accepted ADRs | [ADR-0002](decisions/0002-offline-ticket-classification.md) accepts the initial asynchronous offline ticket-classification design. Other mechanisms below remain proposed. |
+| Accepted ADRs | [ADR-0002](decisions/0002-offline-ticket-classification.md) defines offline classification. [ADR-0009](decisions/0009-classification-cli-and-local-inference.md) adds the simulated CLI and selects Ollama for a future local inference adapter. |
 | Implemented functionality | The Python classifier builds a bounded request, awaits the injected provider once, checks the response byte limit and validates the JSON result. The package includes a deterministic fake provider and explicit error types. |
 | Verified results | On 2026-12-05 all 226 synthetic offline tests passed. The installed environment matched the lock and passed dependency compatibility checks. The built wheel ran the documented classifier example in one provider attempt. |
 
@@ -115,7 +115,7 @@ Threat modeling begins with each new boundary. Security regression testing, eval
 
 The selected split pairs Java/Spring business APIs and transactions with Python model integration and retrieval orchestration. It adds interservice contracts, authentication and tracing requirements while keeping business authority in Java. An all-Java implementation would reduce runtime and interservice complexity; an all-Python implementation could also consolidate deployment but would replace the selected Java/Spring business layer. Neither alternative removes the need to separate business authorization from AI orchestration. Changes require an architectural decision supported by technical and operational evidence.
 
-The following ADR topics include unresolved product design questions. ADR-0002 accepts the initial offline provider abstraction and asynchronous design; live-provider selection and integration remain pending. Record further decisions when their requirements and alternatives are concrete.
+The following ADR topics include unresolved product design questions. ADR-0009 selects the local inference direction. The client, model artifact and operational timeout still require verification.
 
 | ADR topic | Decision to resolve and meaningful alternative |
 |---|---|

@@ -218,6 +218,16 @@ IdentityHub/
 
 ## Getting started
 
+Run the simulated CLI from the repository root in PowerShell with the prepared project environment:
+
+```powershell
+Push-Location services/ai-service/src
+'A key broke on the synthetic test keyboard.' | ..\.venv\Scripts\python.exe -E -s -B -m identityhub_ai
+Pop-Location
+```
+
+The command reads one ticket through end-of-input. Standard output contains a single validated JSON classification. Standard error identifies the simulated provider. The default fixture returns `OTHER`, `LOW` and `Simulated classification fixture.` for every accepted ticket. [CLI and local inference decision](docs/decisions/0009-classification-cli-and-local-inference.md)
+
 Construct `TicketClassifier` with a provider, company policy and optional `ClassificationLimits`. Call `await classifier.classify(ticket_text)` to build the request, await one provider call and validate the returned JSON against `TicketClassification`. The classifier enforces the UTF-8 response byte limit before parsing.
 
 With the package on the Python import path, this example exercises the classifier offline. The fake supplies the response selected for the synthetic ticket.
@@ -240,7 +250,7 @@ The dependency lock targets CPython 3.11 on Windows x64; the verified local inte
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The verified wheel runs the example above using the locked environment. The full offline suite passes 226 tests. [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) records the component contract, tests and scope.
+The library example above was verified from the classifier wheel. The latest source suite passes 227 offline tests, including the module CLI. [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) records the classifier contract.
 
 ## Project documentation
 
