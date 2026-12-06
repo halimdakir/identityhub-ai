@@ -252,7 +252,7 @@ The dependency lock targets CPython 3.11 on Windows x64; the verified local inte
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The library example above was verified from the classifier wheel. With the optional HTTPX dependencies installed, the source suite passes 262 offline tests. Simulated Ollama exchanges cover classification, failures, response size limits, timeouts and cancellation. [Classifier contract](docs/decisions/0002-offline-ticket-classification.md)
+The library example above was verified from the classifier wheel. With the optional HTTPX dependencies installed, the source suite passes 324 offline tests. Simulated Ollama exchanges cover classification, failures, response size limits, timeouts and cancellation. Eight scripted ticket lookup cases check tool selection, exact arguments and execution outcomes with synthetic access scopes. [Classifier contract](docs/decisions/0002-offline-ticket-classification.md) · [Ticket lookup evaluation](tests/evaluation/ticket-lookup-v1.md)
 
 In a six-call CPU benchmark, all replies passed schema validation. On five distinct synthetic tickets the model matched all five categories and four priorities. The same ticket took 8.046 seconds cold and 2.041 seconds warm. [Benchmark results and settings](tests/evaluation/ollama-cpu-baseline.md) · [Benchmark cases and policy](data/synthetic/ticket-classification-v1.json)
 

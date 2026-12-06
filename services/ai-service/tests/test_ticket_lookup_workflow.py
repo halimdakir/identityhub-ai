@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 import pytest
@@ -152,6 +152,27 @@ async def test_provider_deadline_prevents_lookup(
     lookup.lookup.assert_not_called()
     record, = caplog.records
     assert (record.outcome, record.provider_attempts, record.lookup_attempts) == ("provider_timeout", 1, 0)
+
+
+@pytest.mark.asyncio
+async def test_late_reply_before_timeout_callback_skips_lookup(lookup: Mock) -> None:
+    loop = asyncio.get_running_loop()
+    clock = Mock(return_value=loop.time())
+
+    async def late_reply(request: ModelRequest) -> str:
+        # Time passes during the provider's final step without yielding to the event loop.
+        clock.return_value += 2.0
+        return _LOOKUP
+
+    provider = Mock(spec_set=ModelProvider)
+    provider.generate.side_effect = late_reply
+    workflow = TicketLookupWorkflow(provider, lookup, provider_timeout_seconds=1.0)
+    with patch.object(loop, "time", clock):
+        with pytest.raises(ProviderTimeoutError):
+            await workflow.run(_QUESTION, caller=_CALLER)
+
+    provider.generate.assert_awaited_once()
+    lookup.lookup.assert_not_called()
 
 
 @pytest.mark.asyncio
