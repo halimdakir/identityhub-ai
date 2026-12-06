@@ -6,6 +6,8 @@ The project owner accepted the deterministic, in-process design on 2026-12-06. T
 
 `lookup_ticket` accepts a single `ticket_id`, formatted as `T-` followed by four ASCII digits. A successful read returns only `ticket_id` and `status`. The synthetic statuses are `OPEN`, `IN_PROGRESS` and `CLOSED`. Both models reject extra fields.
 
+The parser accepts one JSON object. A lookup proposal uses `{"decision":"lookup_ticket","arguments":{"ticket_id":"T-1042"}}`. A decision to skip the lookup uses `{"decision":"no_tool"}`. The application defaults to a 1,024-byte UTF-8 reply limit and rejects duplicate keys, including duplicates inside arguments.
+
 ## Execution boundary
 
 The planned workflow accepts at most one provider proposal and permits at most one lookup. A deterministic provider supplies either a structured JSON proposal or a decision to skip the tool. Application code will bound and validate the reply before dispatch. The caller context comes from the test application. The lookup must check both tenant and permitted ticket IDs before exposing a result, and give the same outward response for missing and inaccessible tickets. Java retains authority over business reads when the enterprise API is introduced.
