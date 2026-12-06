@@ -12,7 +12,7 @@ The parser accepts one JSON object. A lookup proposal uses `{"decision":"lookup_
 
 The workflow requests one decision from an injected provider and permits at most one lookup. A deterministic provider supplies either a structured JSON proposal or a decision to skip the tool. Application code bounds and validates the reply before dispatch. The caller context comes from the test application and travels directly to the lookup. The lookup checks the permitted ticket IDs and then reads the record keyed by tenant and ticket ID. It returns no ticket data for missing and inaccessible tickets. Java retains authority over business reads when the enterprise API is introduced.
 
-An in-process handler allows offline verification of selection, argument validation and scoped access. MCP discovery and transport are later integration decisions. Evaluation will include malformed proposals, forbidden arguments, unauthorized reads, failed calls, cancellation and safe diagnostics.
+An in-process handler allows offline verification of selection, argument validation and scoped access. The workflow applies a configurable five-second default deadline to the provider call. Late replies are discarded and caller cancellation propagates. The lookup is a synchronous in-memory read. Neither dependency is retried. The completion event contains a request ID, elapsed time, provider and lookup attempt counts, and a fixed outcome. Expected failures expose fixed messages. MCP discovery and transport are later integration decisions.
 
 ## Local model evaluation
 

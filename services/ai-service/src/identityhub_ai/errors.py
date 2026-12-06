@@ -1,4 +1,4 @@
-"""Expected classification failures with fixed, payload-free messages."""
+"""Expected application failures with fixed, payload-free messages."""
 
 from typing import ClassVar
 
@@ -34,3 +34,17 @@ class InvalidModelResponseError(ClassificationError):
     """The provider response failed size, JSON or schema validation."""
 
     _message = "Model response is invalid."
+
+
+class InvalidLookupInputError(Exception):
+    """The question failed ticket lookup request validation."""
+
+    def __init__(self) -> None:
+        super().__init__("Ticket lookup input is invalid.")
+
+
+class TicketLookupExecutionError(Exception):
+    """The lookup handler failed while reading fixture data."""
+
+    def __init__(self) -> None:
+        super().__init__("Ticket lookup failed.")
