@@ -6,13 +6,13 @@ from unittest.mock import Mock
 
 import pytest
 
+from identityhub_ai.classification.ticket_classifier import TicketClassifier
 from identityhub_ai.errors import InvalidModelResponseError, ProviderError, ProviderTimeoutError
-from identityhub_ai.ollama_config import OllamaConfig
-from identityhub_ai.ticket_classifier import TicketClassifier
+from identityhub_ai.providers.ollama_config import OllamaConfig
 
 httpx = pytest.importorskip("httpx", reason="Ollama transport tests require the optional HTTPX lock")
 
-from identityhub_ai.ollama_provider import OllamaProvider
+from identityhub_ai.providers.ollama_provider import OllamaProvider
 
 
 _TICKET = "synthetic-ticket-marker"

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from identityhub_ai.ticket_lookup import TicketLookupArguments, TicketLookupResult, TicketStatus
+from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLookupResult, TicketStatus
 
 
 SyntheticTenant = Literal["AtlasCo", "BorealWorks"]

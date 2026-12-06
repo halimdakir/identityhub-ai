@@ -237,8 +237,8 @@ With the package on the Python import path, this example exercises the classifie
 ```python
 import asyncio
 
-from identityhub_ai.fake_provider import FakeProvider
-from identityhub_ai.ticket_classifier import TicketClassifier
+from identityhub_ai.classification.ticket_classifier import TicketClassifier
+from identityhub_ai.providers.fake_provider import FakeProvider
 
 provider = FakeProvider('{"category":"HARDWARE","priority":"LOW","summary":"Broken key."}')
 classifier = TicketClassifier(provider, company_policy="Use LOW for a single broken key.")

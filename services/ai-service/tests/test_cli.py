@@ -9,7 +9,7 @@ import pytest
 from identityhub_ai import __main__ as cli
 from identityhub_ai.classification_limits import ClassificationLimits
 from identityhub_ai.errors import ProviderError
-from identityhub_ai.fake_provider import FakeProvider
+from identityhub_ai.providers.fake_provider import FakeProvider
 
 
 def _run_cli(*args: str, ticket: str = "") -> subprocess.CompletedProcess[str]:
@@ -65,7 +65,7 @@ def test_invalid_arguments_are_not_echoed(args: tuple[str, ...]) -> None:
 def test_missing_httpx_reports_unavailable_ollama(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.delitem(sys.modules, "identityhub_ai.ollama_provider", raising=False)
+    monkeypatch.delitem(sys.modules, "identityhub_ai.providers.ollama_provider", raising=False)
     monkeypatch.setitem(sys.modules, "httpx", None)
     monkeypatch.setattr(sys, "argv", ["identityhub_ai", "--provider", "ollama"])
     assert cli.main() == 2
@@ -78,7 +78,7 @@ def test_missing_httpx_reports_unavailable_ollama(
 def test_explicit_ollama_selection_with_offline_provider(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fails: bool,
 ) -> None:
-    module = pytest.importorskip("identityhub_ai.ollama_provider")
+    module = pytest.importorskip("identityhub_ai.providers.ollama_provider")
     reply = '{"category":"SOFTWARE","priority":"LOW","summary":"Editor freezes."}'
     provider = FakeProvider(error_type=ProviderError) if fails else FakeProvider(reply)
     monkeypatch.setattr(module, "OllamaProvider", lambda config: provider)

@@ -1,10 +1,10 @@
 import pytest
 
+from identityhub_ai.classification.ticket_classifier import TicketClassifier
 from identityhub_ai.classification_limits import ClassificationLimits
 from identityhub_ai.errors import InvalidInputError, InvalidModelResponseError, ProviderError
-from identityhub_ai.fake_provider import FakeProvider
 from identityhub_ai.model_request import ModelRequest
-from identityhub_ai.ticket_classifier import TicketClassifier
+from identityhub_ai.providers.fake_provider import FakeProvider
 
 
 @pytest.mark.asyncio

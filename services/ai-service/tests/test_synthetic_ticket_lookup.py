@@ -1,11 +1,11 @@
 import pytest
 
-from identityhub_ai.synthetic_ticket_lookup import (
+from identityhub_ai.tools.synthetic_ticket_lookup import (
     SyntheticCallerContext,
     SyntheticTenant,
     SyntheticTicketLookup,
 )
-from identityhub_ai.ticket_lookup import TicketLookupArguments, TicketLookupResult, TicketStatus
+from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLookupResult, TicketStatus
 
 
 @pytest.fixture

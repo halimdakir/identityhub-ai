@@ -5,9 +5,9 @@ from identityhub_ai.errors import (
     ProviderError,
     ProviderTimeoutError,
 )
-from identityhub_ai.fake_provider import FakeProvider
 from identityhub_ai.model_provider import ModelProvider
 from identityhub_ai.model_request import ModelRequest
+from identityhub_ai.providers.fake_provider import FakeProvider
 
 
 RESPONSE = (

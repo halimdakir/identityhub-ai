@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from identityhub_ai.ollama_config import OllamaConfig
+from identityhub_ai.providers.ollama_config import OllamaConfig
 
 
 def test_configured_port_keeps_endpoint_on_loopback() -> None:

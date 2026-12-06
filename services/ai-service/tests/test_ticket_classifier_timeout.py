@@ -3,10 +3,10 @@ import asyncio
 import pytest
 from pydantic import ValidationError
 
+from identityhub_ai.classification.ticket_classifier import TicketClassifier
 from identityhub_ai.errors import ProviderError, ProviderTimeoutError
-from identityhub_ai.fake_provider import FakeProvider
 from identityhub_ai.model_request import ModelRequest
-from identityhub_ai.ticket_classifier import TicketClassifier
+from identityhub_ai.providers.fake_provider import FakeProvider
 
 
 @pytest.mark.parametrize("seconds", [0, -1, float("inf"), float("nan"), True, "5", None])

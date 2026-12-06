@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from identityhub_ai.errors import InvalidModelResponseError
-from identityhub_ai.ticket_lookup import TicketLookupArguments
+from identityhub_ai.tools.ticket_lookup import TicketLookupArguments
 
 
 _DECISION_CONFIG = ConfigDict(strict=True, frozen=True, extra="forbid", hide_input_in_errors=True)

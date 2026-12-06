@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-from identityhub_ai.ollama_config import OllamaConfig
-from identityhub_ai.ticket_classifier import TicketClassifier
+from identityhub_ai.classification.ticket_classifier import TicketClassifier
+from identityhub_ai.providers.ollama_config import OllamaConfig
 
 httpx = pytest.importorskip("httpx", reason="Ollama transport tests require the optional HTTPX lock")
 
-from identityhub_ai.ollama_provider import OllamaProvider
+from identityhub_ai.providers.ollama_provider import OllamaProvider
 
 
 @pytest.mark.asyncio

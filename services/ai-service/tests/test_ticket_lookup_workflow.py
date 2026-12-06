@@ -12,13 +12,13 @@ from identityhub_ai.errors import (
     ProviderTimeoutError,
     TicketLookupExecutionError,
 )
-from identityhub_ai.fake_provider import FakeProvider
 from identityhub_ai.model_provider import ModelProvider
 from identityhub_ai.model_request import ModelRequest
-from identityhub_ai.synthetic_ticket_lookup import SyntheticCallerContext, SyntheticTicketLookup
-from identityhub_ai.ticket_lookup import TicketLookupArguments, TicketLookupResult
-from identityhub_ai.ticket_lookup_proposal import NoToolDecision
-from identityhub_ai.ticket_lookup_workflow import TicketLookupWorkflow
+from identityhub_ai.providers.fake_provider import FakeProvider
+from identityhub_ai.tools.synthetic_ticket_lookup import SyntheticCallerContext, SyntheticTicketLookup
+from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLookupResult
+from identityhub_ai.tools.ticket_lookup_proposal import NoToolDecision
+from identityhub_ai.tools.ticket_lookup_workflow import TicketLookupWorkflow
 
 
 _LOOKUP = '{"decision":"lookup_ticket","arguments":{"ticket_id":"T-1042"}}'

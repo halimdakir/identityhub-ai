@@ -12,9 +12,9 @@ The [product overview](../README.md) describes business scenarios, target capabi
 |---|---|
 | Accepted project requirements and boundaries | Keycloak owns identity management. Java owns business authorization, durable actions and approval enforcement; Python owns AI orchestration without independent authorization authority. Tenant isolation and explicit approval of agent-requested business writes are required. |
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
-| Accepted ADRs | [ADR-0002](decisions/0002-offline-ticket-classification.md) defines offline classification. [ADR-0009](decisions/0009-classification-cli-and-local-inference.md) covers the simulated CLI and the implemented local Ollama adapter. |
-| Implemented functionality | The Python classifier builds a bounded request, awaits the injected provider once, checks the response byte limit and validates the JSON result. The package includes a deterministic fake provider and explicit error types. |
-| Verified results | On 2026-12-05 all 226 synthetic offline tests passed. The installed environment matched the lock and passed dependency compatibility checks. The built wheel ran the documented classifier example in one provider attempt. |
+| Accepted ADRs | [Offline classification](decisions/0002-offline-ticket-classification.md) · [Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) · [Classification CLI and local inference](decisions/0009-classification-cli-and-local-inference.md) · [Python service package layout](decisions/0010-python-service-package-layout.md) |
+| Implemented functionality | The Python classifier builds a bounded request, awaits the injected provider once, checks the response byte limit and validates the JSON result. The read-only ticket workflow validates model proposals and enforces synthetic caller scope at lookup. |
+| Verified results | On 2026-12-06 all 324 offline tests passed. The wheel ran the simulated CLI and the documented classifier example. The installed environment matched the dependency lock in the 2026-12-05 verification. |
 
 The diagram and requirements below describe intended system behavior. The Python request and classification data contracts and dependency pins are implemented; service APIs and end-to-end operational verification remain pending.
 
@@ -132,7 +132,7 @@ Python 3.11.9 and the initial module's pinned dependencies have been verified lo
 
 ## Implementation milestones and repository structure
 
-Introduce directories with their first implementation artifacts. Documentation, ignore rules and the initial Python request-validation package exist; the remaining application and infrastructure paths below are targets.
+The Python service groups classification, concrete model providers and read-only ticket tools under `services/ai-service/src/identityhub_ai/`. Shared contracts and the CLI entry point live at the package root. Other application and infrastructure directories are introduced with their first implementation artifacts.
 
 | Timing | Paths and purpose |
 |---|---|

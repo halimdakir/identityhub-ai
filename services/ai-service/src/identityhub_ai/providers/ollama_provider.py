@@ -5,10 +5,10 @@ from contextlib import aclosing
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from identityhub_ai.classification.ticket_classification import TicketClassification
 from identityhub_ai.errors import ProviderError
 from identityhub_ai.model_request import ModelRequest
-from identityhub_ai.ollama_config import OllamaConfig
-from identityhub_ai.ticket_classification import TicketClassification
+from identityhub_ai.providers.ollama_config import OllamaConfig
 
 
 class _ChatMessage(BaseModel):

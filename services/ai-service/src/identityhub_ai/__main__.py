@@ -4,11 +4,11 @@ import argparse
 import asyncio
 import sys
 
+from identityhub_ai.classification.ticket_classifier import TicketClassifier
 from identityhub_ai.classification_limits import ClassificationLimits
 from identityhub_ai.errors import ClassificationError, InvalidInputError
-from identityhub_ai.fake_provider import FakeProvider
-from identityhub_ai.ollama_config import OllamaConfig
-from identityhub_ai.ticket_classifier import TicketClassifier
+from identityhub_ai.providers.fake_provider import FakeProvider
+from identityhub_ai.providers.ollama_config import OllamaConfig
 
 
 _OLLAMA_TIMEOUT_SECONDS = 35
@@ -39,7 +39,7 @@ def main() -> int:
     limits = ClassificationLimits()
     if args.provider == "ollama":
         try:
-            from identityhub_ai.ollama_provider import OllamaProvider
+            from identityhub_ai.providers.ollama_provider import OllamaProvider
         except ModuleNotFoundError as error:
             if error.name != "httpx":
                 raise
