@@ -121,7 +121,7 @@ The following ADR topics include unresolved product design questions. The local 
 |---|---|
 | 0001 — Scope and boundaries | Document the accepted responsibility split and decide process/API boundaries; compare one Java API plus one Python service with further decomposition and single-language alternatives |
 | 0002 — Provider adapter | Initial offline design accepted; live-provider SDK, data handling and operational budgets remain to be selected and verified against a framework-based alternative |
-| 0003 — Tool integration | Direct functions/REST versus MCP adapter; compatible specification/SDK, transport, discovery and tool authorization |
+| [0003 — Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) | Direct in-process lookup accepted for synthetic fixtures. MCP specification, SDK, transport and discovery remain later decisions. |
 | 0004 — Identity/tenant model | Shared realm versus realm per tenant; membership/ACL authority, scoped delegation, revocation and browser authentication |
 | 0005 — RAG data model | PostgreSQL/pgvector/full-text versus separate vector storage; schema/role ownership, migrations, ACL propagation and row-level security |
 | 0006 — Agent orchestration | Persisted bounded state machine versus LangGraph; authoritative approval schema, checkpoints, replay, recovery and retention |

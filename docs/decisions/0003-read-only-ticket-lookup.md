@@ -1,0 +1,17 @@
+# ADR-0003 — Read-only synthetic ticket lookup
+
+The project owner accepted the deterministic, in-process design on 2026-12-06. The first implementation defines the argument and success-result contracts.
+
+## Contract
+
+`lookup_ticket` accepts a single `ticket_id`, formatted as `T-` followed by four ASCII digits. A successful read returns only `ticket_id` and `status`. The synthetic statuses are `OPEN`, `IN_PROGRESS` and `CLOSED`. Both models reject extra fields.
+
+## Execution boundary
+
+The planned workflow accepts at most one provider proposal and permits at most one lookup. A deterministic provider supplies either a structured JSON proposal or a decision to skip the tool. Application code will bound and validate the reply before dispatch. The caller context comes from the test application. The lookup must check both tenant and permitted ticket IDs before exposing a result, and give the same outward response for missing and inaccessible tickets. Java retains authority over business reads when the enterprise API is introduced.
+
+An in-process handler allows offline verification of selection, argument validation and scoped access. MCP discovery and transport are later integration decisions. Evaluation will include malformed proposals, forbidden arguments, unauthorized reads, failed calls, cancellation and safe diagnostics.
+
+## Local model evaluation
+
+A structured JSON proposal arrives as generated text for the application to parse. Native tool calling uses tool definitions in a provider request and a distinct tool-call field in its response. Both require application-side validation and access checks. The existing Ollama benchmark exercised classification with a JSON Schema. Before closing the offline milestone, assess whether the pinned runtime and model can support a small selection experiment, identify which interface it would exercise and seek separate authorization for inference. A claim of native support requires evidence specific to that interface and model.
