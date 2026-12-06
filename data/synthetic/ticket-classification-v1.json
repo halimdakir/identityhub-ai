@@ -1,0 +1,35 @@
+{
+  "company_policy": "Use HIGH when a whole team is blocked, MEDIUM when one person is blocked, and LOW for routine questions or issues with a working alternative.",
+  "cases": [
+    {
+      "id": "T01",
+      "ticket": "A key snapped off my laptop keyboard. I can keep working with a spare USB keyboard until it is repaired.",
+      "expected_category": "HARDWARE",
+      "expected_priority": "LOW"
+    },
+    {
+      "id": "T02",
+      "ticket": "The office router is offline. Our entire team has lost network access and nobody can work.",
+      "expected_category": "NETWORK",
+      "expected_priority": "HIGH"
+    },
+    {
+      "id": "T03",
+      "ticket": "My account is locked at sign-in. I cannot start my shift, but the rest of my team can sign in normally.",
+      "expected_category": "AUTHENTICATION",
+      "expected_priority": "MEDIUM"
+    },
+    {
+      "id": "T04",
+      "ticket": "The desktop spreadsheet app crashes when I open a workbook. I can edit the same file in the browser.",
+      "expected_category": "SOFTWARE",
+      "expected_priority": "LOW"
+    },
+    {
+      "id": "T05",
+      "ticket": "What are the opening hours of the IT help desk next week?",
+      "expected_category": "OTHER",
+      "expected_priority": "LOW"
+    }
+  ]
+}

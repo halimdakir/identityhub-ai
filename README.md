@@ -228,7 +228,7 @@ Pop-Location
 
 The command reads one ticket through end-of-input. Standard output contains a single validated JSON classification. Standard error identifies the simulated provider. The default fixture returns `OTHER`, `LOW` and `Simulated classification fixture.` for every accepted ticket. [CLI and local inference decision](docs/decisions/0009-classification-cli-and-local-inference.md)
 
-Use `--provider fake` to select the simulation explicitly. `--provider ollama` currently exits with an unavailable-provider diagnostic. A successful classification exits with code `0`. Invalid arguments, invalid or unreadable input, and unavailable provider selections exit with code `2`. Other expected classification failures exit with code `1`. Failed classifications leave standard output empty and write a fixed diagnostic to standard error.
+Use `--provider fake` to select simulation explicitly. With the optional HTTPX dependencies installed and the pinned model available on a local-only Ollama server at `127.0.0.1:11434`, `--provider ollama` selects actual inference with a 35-second deadline. Standard error identifies successful local inference and the selected model. A successful classification exits with code `0`. Invalid arguments, invalid or unreadable input, and a missing optional client exit with code `2`. Other expected classification failures exit with code `1` and leave standard output empty.
 
 Construct `TicketClassifier` with a provider, company policy and optional `ClassificationLimits`. Call `await classifier.classify(ticket_text)` to build the request, await one provider call and validate the returned JSON against `TicketClassification`. The classifier enforces the UTF-8 response byte limit before parsing.
 
@@ -252,7 +252,9 @@ The dependency lock targets CPython 3.11 on Windows x64; the verified local inte
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The library example above was verified from the classifier wheel. With the optional HTTPX dependencies installed, the source suite passes 259 offline tests. Simulated Ollama exchanges cover classification, failures, response size limits, timeouts and cancellation. [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) records the classifier contract.
+The library example above was verified from the classifier wheel. With the optional HTTPX dependencies installed, the source suite passes 262 offline tests. Simulated Ollama exchanges cover classification, failures, response size limits, timeouts and cancellation. [Classifier contract](docs/decisions/0002-offline-ticket-classification.md)
+
+In a six-call CPU benchmark, all replies passed schema validation. On five distinct synthetic tickets the model matched all five categories and four priorities. The same ticket took 8.046 seconds cold and 2.041 seconds warm. [Benchmark results and settings](tests/evaluation/ollama-cpu-baseline.md) · [Benchmark cases and policy](data/synthetic/ticket-classification-v1.json)
 
 ## Project documentation
 

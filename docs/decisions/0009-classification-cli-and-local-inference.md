@@ -1,12 +1,12 @@
 # ADR-0009 — Classification CLI and local inference
 
-**Accepted on 2026-12-05** by the project owner. This extends [ADR-0002](0002-offline-ticket-classification.md). The simulated CLI is implemented. Local inference is planned.
+**Accepted on 2026-12-05** by the project owner. This extends [ADR-0002](0002-offline-ticket-classification.md). Simulation and the local Ollama adapter are implemented.
 
 The CLI reads a synthetic ticket from standard input and writes one validated `TicketClassification` object to standard output. Application code supplies policy, limits and the provider. The default `FakeProvider` returns a fixed fixture and the CLI identifies simulation on standard error. The CLI calls the same async classifier as library callers.
 
 For actual inference, add an explicitly selected Ollama adapter for a locally hosted open-weight model. Keep the endpoint on loopback and model selection in trusted configuration. Local hosting avoids per-request API fees and requires local memory, compute and model lifecycle management. A paid hosted API would move those operational demands to a vendor and introduce credentials, external data transfer and spending controls.
 
-The CLI accepts `--provider fake` to select simulation explicitly. The reserved `--provider ollama` selection fails before reading the ticket until the adapter is wired. Expected failures keep standard output empty and use fixed diagnostics on standard error. Exit code `2` signals invalid arguments, unreadable or invalid input, or an unavailable provider selection. Exit code `1` signals other expected classification errors.
+The CLI accepts `--provider fake` for simulation and `--provider ollama` for local inference. Actual inference uses the pinned model and requires the optional HTTPX dependency. Expected failures keep standard output empty and use fixed diagnostics on standard error. Exit code `2` signals invalid arguments, unreadable or invalid input, or a missing optional client. Exit code `1` signals other expected classification errors.
 
 Verify model licensing, hardware fit, artifact identity and client compatibility before selecting a model and dependency pins. Use JSON Schema-constrained generation where the selected runtime and model support it. The classifier still validates returned JSON in application code. Bound the transport response, preserve cancellation and make one provider attempt. A failed real-provider request must surface as a failure.
 
@@ -24,4 +24,4 @@ The initial benchmark target is a Windows x64 laptop with an Intel Core i7-1165G
 
 The adapter disables redirects and environment proxy configuration. It sends a nonstreaming request to the local chat API with the classifier's JSON Schema in `format` and an initial output budget of 256 tokens. HTTPX reads the response incrementally to enforce the envelope byte cap before parsing. The classifier owns the provider deadline and validates the extracted `message.content`. Run the daemon in local-only mode when authorized. [Structured outputs](https://docs.ollama.com/capabilities/structured-outputs) · [Local-only mode](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
-The version choices are verified against published metadata. Installed runtime compatibility, model quality and an operational timeout require a local benchmark.
+On 2026-12-06 the installed artifacts matched the pins and the classifier completed six CPU requests. The Ollama CLI uses an initial 35-second deadline based on the cold loading time, measured generation speed and configured 256-token limit. [CPU benchmark and timeout calculation](../../tests/evaluation/ollama-cpu-baseline.md)

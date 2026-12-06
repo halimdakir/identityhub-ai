@@ -62,12 +62,39 @@ def test_invalid_arguments_are_not_echoed(args: tuple[str, ...]) -> None:
     assert "private-argument-marker" not in completed.stderr
 
 
-def test_selecting_unavailable_ollama_does_not_run_the_fake() -> None:
-    completed = _run_cli("--provider", "ollama", ticket="Synthetic ticket")
+def test_missing_httpx_reports_unavailable_ollama(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delitem(sys.modules, "identityhub_ai.ollama_provider", raising=False)
+    monkeypatch.setitem(sys.modules, "httpx", None)
+    monkeypatch.setattr(sys, "argv", ["identityhub_ai", "--provider", "ollama"])
+    assert cli.main() == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err.strip() == "The Ollama provider requires the optional HTTPX dependency."
 
-    assert completed.returncode == 2
-    assert completed.stdout == ""
-    assert completed.stderr.strip() == "The Ollama provider is unavailable in this version."
+
+@pytest.mark.parametrize("fails", [False, True], ids=["valid-reply", "provider-failure"])
+def test_explicit_ollama_selection_with_offline_provider(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fails: bool,
+) -> None:
+    module = pytest.importorskip("identityhub_ai.ollama_provider")
+    reply = '{"category":"SOFTWARE","priority":"LOW","summary":"Editor freezes."}'
+    provider = FakeProvider(error_type=ProviderError) if fails else FakeProvider(reply)
+    monkeypatch.setattr(module, "OllamaProvider", lambda config: provider)
+    monkeypatch.setattr(sys, "argv", ["identityhub_ai", "--provider", "ollama"])
+    monkeypatch.setattr(sys, "stdin", StringIO("The synthetic editor freezes."))
+    code = cli.main()
+    output = capsys.readouterr()
+    assert provider.call_count == 1
+    if fails:
+        assert code == 1
+        assert output.out == ""
+        assert output.err.strip() == "Ticket classification failed."
+    else:
+        assert code == 0
+        assert json.loads(output.out) == json.loads(reply)
+        assert output.err.strip() == "Local inference: Ollama used qwen2.5:1.5b-instruct-q4_K_M."
 
 
 def test_provider_failure_has_fixed_diagnostic(
