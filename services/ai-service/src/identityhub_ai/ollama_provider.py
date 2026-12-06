@@ -1,5 +1,7 @@
 """Async adapter for the local Ollama chat API."""
 
+from contextlib import aclosing
+
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -45,20 +47,23 @@ class OllamaProvider:
             "options": {"num_predict": self._config.max_output_tokens},
         }
 
+        chat_request = httpx.Request(
+            "POST", f"{self._config.base_url}/api/chat",
+            json=payload, headers={"Accept-Encoding": "identity"},
+        )
+        # Send one request directly. AsyncClient logs the server's reason phrase at INFO.
+        transport = self._transport
+        if transport is None:
+            transport = httpx.AsyncHTTPTransport(trust_env=False)
         try:
-            async with httpx.AsyncClient(
-                base_url=self._config.base_url,
-                transport=self._transport,
-                trust_env=False,
-                follow_redirects=False,
-                timeout=None,  # TicketClassifier owns the provider deadline.
-                headers={"Accept-Encoding": "identity"},
-            ) as client:
-                body = bytearray()
-                async with client.stream("POST", "/api/chat", json=payload) as response:
-                    response.raise_for_status()
+            async with transport:
+                response = await transport.handle_async_request(chat_request)
+                async with aclosing(response):
+                    if not response.is_success:
+                        raise ProviderError()
                     if response.headers.get("content-encoding", "identity").lower() != "identity":
                         raise ProviderError()
+                    body = bytearray()
                     async for chunk in response.aiter_bytes():
                         if len(body) + len(chunk) > self._config.max_http_response_bytes:
                             raise ProviderError()

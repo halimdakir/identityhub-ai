@@ -252,7 +252,7 @@ The dependency lock targets CPython 3.11 on Windows x64; the verified local inte
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The library example above was verified from the classifier wheel. With the optional HTTPX dependencies installed, the source suite passes 248 offline tests, including an Ollama chat exchange using a simulated HTTP transport. [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) records the classifier contract.
+The library example above was verified from the classifier wheel. With the optional HTTPX dependencies installed, the source suite passes 259 offline tests. Simulated Ollama exchanges cover classification, failures, response size limits, timeouts and cancellation. [ADR-0002](docs/decisions/0002-offline-ticket-classification.md) records the classifier contract.
 
 ## Project documentation
 
