@@ -10,7 +10,7 @@ The parser accepts one JSON object. A lookup proposal uses `{"decision":"lookup_
 
 ## Execution boundary
 
-The planned workflow accepts at most one provider proposal and permits at most one lookup. A deterministic provider supplies either a structured JSON proposal or a decision to skip the tool. Application code will bound and validate the reply before dispatch. The caller context comes from the test application. The lookup must check both tenant and permitted ticket IDs before exposing a result, and give the same outward response for missing and inaccessible tickets. Java retains authority over business reads when the enterprise API is introduced.
+The planned workflow accepts at most one provider proposal and permits at most one lookup. A deterministic provider supplies either a structured JSON proposal or a decision to skip the tool. Application code will bound and validate the reply before dispatch. The lookup consumes caller context supplied by the test application. It checks the permitted ticket IDs and then reads the record keyed by tenant and ticket ID. It returns no ticket data for missing and inaccessible tickets. Java retains authority over business reads when the enterprise API is introduced.
 
 An in-process handler allows offline verification of selection, argument validation and scoped access. MCP discovery and transport are later integration decisions. Evaluation will include malformed proposals, forbidden arguments, unauthorized reads, failed calls, cancellation and safe diagnostics.
 
