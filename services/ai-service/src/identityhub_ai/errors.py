@@ -37,14 +37,14 @@ class InvalidModelResponseError(ClassificationError):
 
 
 class InvalidLookupInputError(Exception):
-    """The question failed ticket lookup request validation."""
+    """Ticket lookup input failed validation."""
 
     def __init__(self) -> None:
         super().__init__("Ticket lookup input is invalid.")
 
 
 class TicketLookupExecutionError(Exception):
-    """The lookup handler failed while reading fixture data."""
+    """The lookup failed to produce a valid result."""
 
     def __init__(self) -> None:
         super().__init__("Ticket lookup failed.")

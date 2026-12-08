@@ -5,20 +5,11 @@ import asyncio
 from mcp import MCPError, types
 from mcp.server import Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import ValidationError
 
+from identityhub_ai.mcp_adapter.contracts import LOOKUP_TOOL_NAME, TicketLookupResponse
 from identityhub_ai.tools.synthetic_ticket_lookup import SyntheticCallerContext, SyntheticTicketLookup
-from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLookupResult
-
-_TOOL_NAME = "lookup_ticket"
-
-
-class TicketLookupResponse(BaseModel):
-    """Structured MCP result for a found or unavailable ticket."""
-
-    model_config = ConfigDict(strict=True, extra="forbid", hide_input_in_errors=True)
-
-    ticket: TicketLookupResult | None
+from identityhub_ai.tools.ticket_lookup import TicketLookupArguments
 
 
 def create_ticket_lookup_server(
@@ -31,7 +22,7 @@ def create_ticket_lookup_server(
     ) -> types.ListToolsResult:
         return types.ListToolsResult(tools=[
             types.Tool(
-                name=_TOOL_NAME,
+                name=LOOKUP_TOOL_NAME,
                 description="Read the status of an available synthetic ticket.",
                 input_schema=TicketLookupArguments.model_json_schema(),
                 output_schema=TicketLookupResponse.model_json_schema(),
@@ -42,7 +33,7 @@ def create_ticket_lookup_server(
     async def call_tool(
         _context: ServerRequestContext, params: types.CallToolRequestParams,
     ) -> types.CallToolResult:
-        if params.name != _TOOL_NAME:
+        if params.name != LOOKUP_TOOL_NAME:
             raise MCPError(code=types.INVALID_PARAMS, message="Unknown tool.")
 
         try:
@@ -70,7 +61,7 @@ def _tool_error(message: str) -> types.CallToolResult:
     )
 
 
-async def main() -> None:
+def _lookup_fixture() -> tuple[SyntheticTicketLookup, SyntheticCallerContext]:
     lookup = SyntheticTicketLookup({
         ("AtlasCo", "T-1042"): "OPEN",
         ("AtlasCo", "T-1043"): "IN_PROGRESS",
@@ -78,6 +69,11 @@ async def main() -> None:
         ("BorealWorks", "T-2042"): "IN_PROGRESS",
     })
     caller = SyntheticCallerContext("AtlasCo", frozenset({"T-1042", "T-2042", "T-9999"}))
+    return lookup, caller
+
+
+async def main() -> None:
+    lookup, caller = _lookup_fixture()
     server = create_ticket_lookup_server(lookup, caller=caller)
     async with stdio_server() as (read_stream, write_stream):
         await server.run(read_stream, write_stream, server.create_initialization_options())
