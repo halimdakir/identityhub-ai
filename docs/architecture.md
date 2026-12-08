@@ -128,7 +128,7 @@ The following ADR topics include unresolved product design questions. The local 
 | 0007 — Graph adoption | Relational joins/hybrid retrieval versus Neo4j/GraphRAG on a labeled relationship question set; keep/reject based on evidence |
 | 0008 — Operations | Compose and CI first; workload, latency, cost and availability targets; criteria and authorization for Kubernetes/cloud, backups and eventing |
 
-Python 3.11.9 and the initial module's pinned dependencies have been verified locally. The optional MCP SDK 2.3.0 installed alongside the existing pins on Windows x64. Its client and server classes imported successfully, and all 324 existing regression tests passed. Stdio integration verification is pending. Validate official release documentation, compatibility and security support before introducing dependencies; record tested versions and integration results.
+Python 3.11.9 and the initial module's pinned dependencies have been verified locally. The optional MCP SDK 2.3.0 installed alongside the existing pins on Windows x64. Its client and server classes imported successfully, and all 324 existing regression tests passed. Stdio discovery and normal subprocess shutdown passed. Ticket reads and failure paths over stdio remain to be verified. Validate official release documentation, compatibility and security support before introducing dependencies; record tested versions and integration results.
 
 ## Implementation milestones and repository structure
 
