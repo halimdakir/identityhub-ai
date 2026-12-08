@@ -121,14 +121,14 @@ The following ADR topics include unresolved product design questions. The local 
 |---|---|
 | 0001 — Scope and boundaries | Document the accepted responsibility split and decide process/API boundaries; compare one Java API plus one Python service with further decomposition and single-language alternatives |
 | 0002 — Provider adapter | Initial offline design accepted; live-provider SDK, data handling and operational budgets remain to be selected and verified against a framework-based alternative |
-| [0003 — Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) | Direct in-process lookup accepted for synthetic fixtures. MCP specification, SDK, transport and discovery remain later decisions. |
+| [0003 — Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) | The synthetic in-process lookup is implemented. Its optional stdio adapter design targets MCP `2026-07-28` and the official Python SDK `mcp==2.3.0`. |
 | 0004 — Identity/tenant model | Shared realm versus realm per tenant; membership/ACL authority, scoped delegation, revocation and browser authentication |
 | 0005 — RAG data model | PostgreSQL/pgvector/full-text versus separate vector storage; schema/role ownership, migrations, ACL propagation and row-level security |
 | 0006 — Agent orchestration | Persisted bounded state machine versus LangGraph; authoritative approval schema, checkpoints, replay, recovery and retention |
 | 0007 — Graph adoption | Relational joins/hybrid retrieval versus Neo4j/GraphRAG on a labeled relationship question set; keep/reject based on evidence |
 | 0008 — Operations | Compose and CI first; workload, latency, cost and availability targets; criteria and authorization for Kubernetes/cloud, backups and eventing |
 
-Python 3.11.9 and the initial module's pinned dependencies have been verified locally. Other runtime/dependency choices, including MCP specification/SDK compatibility, remain pending. Validate official release documentation, compatibility and security support before introducing dependencies; record tested versions and integration results.
+Python 3.11.9 and the initial module's pinned dependencies have been verified locally. Published metadata and a constrained resolver dry run established MCP SDK dependency compatibility on Windows x64. Installing the optional SDK and exercising the stdio boundary are future verification steps. Validate official release documentation, compatibility and security support before introducing dependencies; record tested versions and integration results.
 
 ## Implementation milestones and repository structure
 
