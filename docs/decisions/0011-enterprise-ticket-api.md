@@ -34,4 +34,6 @@ A permitted read returns `200` with `ticket_id` and `status`. Invalid ID syntax 
 
 On 2026-12-09, Maven Wrapper selected Maven 3.10.2 and Temurin 25.0.5.1+2. The Spring generator parsed the YAML, and a clean compile produced the API interface and two DTOs with Java release 25. A subsequent offline compile passed from the local cache. The generated method carries the Jakarta `@Pattern` and `@Size` constraints, and generated DTOs use JSpecify nullability annotations.
 
-Subsequent JUnit and MockMvc tests cover fixture decisions, path validation before access, and exact response bodies. Real loopback checks cover profile activation, bind safety, Python interoperability, and process cleanup. Rebuild the JAR twice on the reference toolchain and compare hashes. Run the existing Python regression suite through the normal entry point.
+On 2026-12-09, 11 Java tests passed offline. The startup tests verified that ordinary startup has no web server or fixture lookup. With the synthetic profile explicitly active, a test connected to Tomcat on IPv4 loopback. Startup rejected the synthetic fallback profile, IPv4 and IPv6 wildcard addresses, and a non-loopback address.
+
+Subsequent MockMvc tests cover path validation before access and exact response bodies. Real loopback checks cover Python interoperability and subprocess cleanup. Rebuild the JAR twice on the reference toolchain and compare hashes. Run the existing Python regression suite through the normal entry point.
