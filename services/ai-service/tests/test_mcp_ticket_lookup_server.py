@@ -101,3 +101,15 @@ async def test_invalid_fixture_status_produces_a_fixed_tool_error() -> None:
     assert result.is_error is True
     assert result.structured_content is None
     assert result.content == [types.TextContent(type="text", text="Invalid ticket lookup result.")]
+
+
+async def test_unexpected_lookup_failure_hides_handler_details(
+    lookup: SyntheticTicketLookup, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(lookup, "lookup", Mock(side_effect=RuntimeError("private-fixture-detail")))
+    async with _client(lookup) as client:
+        result = await client.call_tool("lookup_ticket", {"ticket_id": "T-1042"})
+
+    assert result.is_error and result.structured_content is None
+    assert result.content == [types.TextContent(type="text", text="Ticket lookup failed.")]
+    assert "private-fixture-detail" not in caplog.text

@@ -4,10 +4,10 @@ import asyncio
 
 from mcp import MCPError, types
 from mcp.server import Server, ServerRequestContext
-from mcp.server.stdio import stdio_server
 from pydantic import ValidationError
 
 from identityhub_ai.mcp_adapter.contracts import LOOKUP_TOOL_NAME, TicketLookupResponse
+from identityhub_ai.mcp_adapter.stdio import serve_stdio
 from identityhub_ai.tools.synthetic_ticket_lookup import SyntheticCallerContext, SyntheticTicketLookup
 from identityhub_ai.tools.ticket_lookup import TicketLookupArguments
 
@@ -45,6 +45,8 @@ def create_ticket_lookup_server(
             response = TicketLookupResponse(ticket=lookup.lookup(arguments, caller=caller))
         except ValidationError:
             return _tool_error("Invalid ticket lookup result.")
+        except Exception:
+            return _tool_error("Ticket lookup failed.")
 
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=response.model_dump_json())],
@@ -75,8 +77,7 @@ def _lookup_fixture() -> tuple[SyntheticTicketLookup, SyntheticCallerContext]:
 async def main() -> None:
     lookup, caller = _lookup_fixture()
     server = create_ticket_lookup_server(lookup, caller=caller)
-    async with stdio_server() as (read_stream, write_stream):
-        await server.run(read_stream, write_stream, server.create_initialization_options())
+    await serve_stdio(server)
 
 
 if __name__ == "__main__":

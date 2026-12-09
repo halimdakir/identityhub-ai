@@ -1,6 +1,6 @@
 # IdentityHub AI — Architecture
 
-**Updated:** 2026-12-05
+**Updated:** 2026-12-09
 
 **Scope:** Accepted project boundaries, the initial AI component decision and proposed system design. The current Python implementation covers request and classification-model validation, an asynchronous provider contract, explicit error types and an in-process classifier exercised with a deterministic fake.
 
@@ -13,8 +13,8 @@ The [product overview](../README.md) describes business scenarios, target capabi
 | Accepted project requirements and boundaries | Keycloak owns identity management. Java owns business authorization, durable actions and approval enforcement; Python owns AI orchestration without independent authorization authority. Tenant isolation and explicit approval of agent-requested business writes are required. |
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
 | Accepted ADRs | [Offline classification](decisions/0002-offline-ticket-classification.md) · [Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) · [Classification CLI and local inference](decisions/0009-classification-cli-and-local-inference.md) · [Python service package layout](decisions/0010-python-service-package-layout.md) |
-| Implemented functionality | The Python classifier builds a bounded request, awaits the injected provider once, checks the response byte limit and validates the JSON result. The read-only ticket workflow validates model proposals and enforces synthetic caller scope at lookup. |
-| Verified results | On 2026-12-06 all 324 offline tests passed. The wheel ran the simulated CLI and the documented classifier example. The installed environment matched the dependency lock in the 2026-12-05 verification. |
+| Implemented functionality | The Python classifier builds a bounded request, awaits the injected provider once, checks the response byte limit and validates the JSON result. The read-only ticket workflow validates model proposals and enforces synthetic caller scope at lookup. The optional MCP adapter exposes the same lookup over local stdio. |
+| Verified results | On 2026-12-09 all 364 offline tests passed with the optional dependencies available. The wheel built offline and returned an allowed ticket status over stdio. All 41 installed distributions matched the three dependency locks. |
 
 The diagram and requirements below describe intended system behavior. The Python request and classification data contracts and dependency pins are implemented; service APIs and end-to-end operational verification remain pending.
 
@@ -121,14 +121,14 @@ The following ADR topics include unresolved product design questions. The local 
 |---|---|
 | 0001 — Scope and boundaries | Document the accepted responsibility split and decide process/API boundaries; compare one Java API plus one Python service with further decomposition and single-language alternatives |
 | 0002 — Provider adapter | Initial offline design accepted; live-provider SDK, data handling and operational budgets remain to be selected and verified against a framework-based alternative |
-| [0003 — Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) | The synthetic in-process lookup is implemented. Its optional stdio adapter design targets MCP `2026-07-28` and the official Python SDK `mcp==2.3.0`. |
+| [0003 — Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) | The synthetic lookup and its optional stdio adapter are implemented and verified with MCP `2026-07-28` and the official Python SDK `mcp==2.3.0`. |
 | 0004 — Identity/tenant model | Shared realm versus realm per tenant; membership/ACL authority, scoped delegation, revocation and browser authentication |
 | 0005 — RAG data model | PostgreSQL/pgvector/full-text versus separate vector storage; schema/role ownership, migrations, ACL propagation and row-level security |
 | 0006 — Agent orchestration | Persisted bounded state machine versus LangGraph; authoritative approval schema, checkpoints, replay, recovery and retention |
 | 0007 — Graph adoption | Relational joins/hybrid retrieval versus Neo4j/GraphRAG on a labeled relationship question set; keep/reject based on evidence |
 | 0008 — Operations | Compose and CI first; workload, latency, cost and availability targets; criteria and authorization for Kubernetes/cloud, backups and eventing |
 
-Python 3.11.9 and the initial module's pinned dependencies have been verified locally. The optional MCP SDK 2.3.0 installed alongside the existing pins on Windows x64. Its client and server classes imported successfully, and all 324 existing regression tests passed. Stdio discovery and normal subprocess shutdown passed. Scoped synthetic ticket reads matched the direct handler over stdio. Transport failure paths remain to be verified. Validate official release documentation, compatibility and security support before introducing dependencies; record tested versions and integration results.
+Python 3.11.9 and optional MCP SDK 2.3.0 were verified on Windows x64. Stdio tests covered discovery, scoped reads, protocol errors, invalid results, size limits, timeout, cancellation and subprocess cleanup. With MCP imports disabled for the test process, all 324 existing tests passed and the four MCP test modules skipped. Verify official release documentation, compatibility and security support before introducing dependencies, and record tested versions and integration results.
 
 ## Implementation milestones and repository structure
 

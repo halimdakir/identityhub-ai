@@ -46,5 +46,13 @@ class InvalidLookupInputError(Exception):
 class TicketLookupExecutionError(Exception):
     """The lookup failed to produce a valid result."""
 
+    _message: ClassVar[str] = "Ticket lookup failed."
+
     def __init__(self) -> None:
-        super().__init__("Ticket lookup failed.")
+        super().__init__(self._message)
+
+
+class TicketLookupTimeoutError(TicketLookupExecutionError):
+    """The local MCP lookup exceeded its deadline."""
+
+    _message = "Ticket lookup timed out."

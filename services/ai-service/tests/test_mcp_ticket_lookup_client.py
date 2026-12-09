@@ -11,6 +11,7 @@ from mcp import types
 
 from identityhub_ai.errors import InvalidLookupInputError
 from identityhub_ai.mcp_adapter import client as adapter
+from identityhub_ai.mcp_adapter.contracts import TicketLookupResponse
 from identityhub_ai.mcp_adapter.server import _lookup_fixture
 from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLookupResult, TicketStatus
 
@@ -89,27 +90,35 @@ async def test_rejects_incompatible_session_before_listing(
     sdk.__aexit__.assert_awaited_once_with(None, None, None)
 
 
+_TOOL = types.Tool(
+    name="lookup_ticket",
+    input_schema=TicketLookupArguments.model_json_schema(),
+    output_schema=TicketLookupResponse.model_json_schema(),
+)
+
+
 @pytest.mark.parametrize(("tools", "cursor"), [
     pytest.param(
-        [types.Tool(name="other_tool", input_schema=TicketLookupArguments.model_json_schema())],
+        [_TOOL.model_copy(update={"name": "other_tool"})],
         None,
         id="unexpected-tool",
     ),
     pytest.param(
-        [types.Tool(name="lookup_ticket", input_schema={"type": "object"})],
+        [_TOOL.model_copy(update={"input_schema": {"type": "object"}})],
         None,
         id="unexpected-schema",
     ),
+    pytest.param([_TOOL.model_copy(update={"output_schema": None})], None, id="missing-result-schema"),
     pytest.param(
         [
-            types.Tool(name="lookup_ticket", input_schema=TicketLookupArguments.model_json_schema()),
+            _TOOL,
             types.Tool(name="other_tool", input_schema={"type": "object"}),
         ],
         None,
         id="additional-tool",
     ),
     pytest.param(
-        [types.Tool(name="lookup_ticket", input_schema=TicketLookupArguments.model_json_schema())],
+        [_TOOL],
         "another-page",
         id="paginated-listing",
     ),
