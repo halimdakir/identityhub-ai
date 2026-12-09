@@ -1,0 +1,35 @@
+# ADR-0011 — Contract-first enterprise ticket API
+
+- **Date:** 2026-12-09
+- **Status:** Accepted architecture. Toolchain compatibility checked against release documentation. Build verification pending.
+
+## Context
+
+The Java enterprise API needs a small read endpoint that the Python AI service can exercise across an HTTP boundary. Java owns ticket authorization. The initial caller and ticket data are synthetic fixtures.
+
+## Toolchain decision
+
+| Component | Selection and basis |
+|---|---|
+| Java | Compile with `--release 25`. Select Eclipse Temurin `25.0.5.1+2` as the reference JDK for repeatable builds. Java 25 is an LTS release, and this is the current Temurin 25 build at verification. [Temurin support roadmap](https://adoptium.net/support/) · [Temurin release](https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5.1%2B2) |
+| Spring Boot | Use stable `4.2.0` with Spring MVC, Boot-managed dependencies, and Jackson 3. Spring documents Java 17 through 27 and Maven 3.6.3 or later for this release. [Release announcement](https://spring.io/blog/2026/11/19/spring-boot-4-2-0-available-now/) · [System requirements](https://docs.spring.io/spring-boot/4.2/system-requirements.html) · [JSON support](https://docs.spring.io/spring-boot/4.2/reference/features/json.html) |
+| Maven | Use Maven `3.10.2` via Maven Wrapper `3.3.4` in `only-script` mode. Pin and verify the Maven distribution checksum and set `project.build.outputTimestamp`. Compare executable JAR hashes from two clean builds on the same recorded JDK. [Maven releases](https://maven.apache.org/docs/history.html) · [Wrapper release](https://maven.apache.org/tools/wrapper/download.cgi) · [Wrapper configuration](https://maven.apache.org/tools/wrapper/) · [Reproducible builds](https://maven.apache.org/guides/mini/guide-reproducible-builds.html) |
+| OpenAPI | Use OpenAPI `3.0.4` for the YAML and OpenAPI Generator `7.28.0` for Maven generation. The 3.0 series covers every schema needed here and is supported by the selected generator. [OpenAPI specification](https://spec.openapis.org/oas/v3.0.4.html) · [Generator release](https://github.com/OpenAPITools/openapi-generator/releases/tag/v7.28.0) · [Maven plugin](https://openapi-generator.tech/docs/plugins/) |
+
+## Design and trade-offs
+
+The [OpenAPI YAML](../../services/enterprise-api/openapi/ticket-lookup.yaml) owns the HTTP contract. Maven runs the Spring generator during `generate-sources` and places the API interface and DTOs under `target/generated-sources/`. The handwritten controller implements the interface. Use the generator's Spring Boot 4 and Jackson 3 options and generate plain interfaces without default stub bodies. Disable runtime documentation generation and Swagger UI for this endpoint. Generation introduces a build step and makes changes to the HTTP contract visible during compilation. Handwriting the same interface and DTOs would simplify the build and require keeping those declarations in sync with the YAML. [Versioned Spring generator options](https://raw.githubusercontent.com/OpenAPITools/openapi-generator/v7.28.0/docs/generators/spring.md)
+
+Use Java records for the tenant-qualified lookup key and the fixture caller. The key gets value equality across both identifiers. The caller copies its permission set at construction. Keep these records within the handwritten lookup logic.
+
+Use Jakarta Validation constraints from the generated method signature with Spring MVC's built-in method validation. Map `HandlerMethodValidationException` for the invalid path argument to the fixed API error through narrowly scoped controller advice. The lookup service checks fixture permissions for a valid ticket ID. [Spring MVC validation](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-validation.html)
+
+## Trust boundary and expected responses
+
+Enable the endpoint only with the explicit `synthetic` profile. Bind to `127.0.0.1` and fail startup before listening if the effective bind would expose the fixture endpoint on a wildcard or non-loopback address. Any local process that can reach the endpoint uses the same fixed caller. Java supplies the tenant and permitted IDs. The request supplies the ticket ID.
+
+A permitted read returns `200` with `ticket_id` and `status`. Invalid ID syntax returns `400` with `{"code":"INVALID_TICKET_ID"}`. Forbidden, cross-tenant, and missing tickets all return `404` with `{"code":"TICKET_UNAVAILABLE"}`. The client maps only that status and documented body to an unavailable result. The Python HTTP client uses a fixed loopback destination, a deadline and a byte limit. It sends once, with redirects disabled, validates the response, and propagates caller cancellation.
+
+## Verification
+
+The first build check must generate and compile the actual API and DTOs on Java 25. Subsequent JUnit and MockMvc tests cover fixture decisions, path validation before access, and exact response bodies. Real loopback checks cover profile activation, bind safety, Python interoperability, and process cleanup. Rebuild the JAR twice on the reference toolchain and compare hashes. Run the existing Python regression suite through the normal entry point.

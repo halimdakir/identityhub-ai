@@ -1,0 +1,82 @@
+openapi: 3.0.4
+info:
+  title: IdentityHub Synthetic Ticket API
+  version: 0.1.0
+  description: Read-only fixture API available only with the synthetic profile.
+servers:
+  - url: 'http://127.0.0.1:{port}'
+    variables:
+      port:
+        default: '8080'
+paths:
+  /api/v1/tickets/{ticket_id}:
+    get:
+      operationId: lookupTicket
+      tags:
+        - Tickets
+      summary: Return a ticket status within the Java-owned fixture scope.
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^T-[0-9]{4}$'
+            maxLength: 6
+          example: T-1042
+      responses:
+        '200':
+          description: The requested ticket is available to the fixture caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketLookupResult'
+              example:
+                ticket_id: T-1042
+                status: OPEN
+        '400':
+          description: The ticket ID is malformed. The response code is INVALID_TICKET_ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketLookupError'
+              example:
+                code: INVALID_TICKET_ID
+        '404':
+          description: The ticket is unavailable. Forbidden, cross-tenant, and missing tickets all return TICKET_UNAVAILABLE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketLookupError'
+              example:
+                code: TICKET_UNAVAILABLE
+components:
+  schemas:
+    TicketLookupResult:
+      type: object
+      additionalProperties: false
+      required:
+        - ticket_id
+        - status
+      properties:
+        ticket_id:
+          type: string
+          pattern: '^T-[0-9]{4}$'
+          maxLength: 6
+        status:
+          type: string
+          enum:
+            - OPEN
+            - IN_PROGRESS
+            - CLOSED
+    TicketLookupError:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_TICKET_ID
+            - TICKET_UNAVAILABLE
