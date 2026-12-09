@@ -1,7 +1,7 @@
 # ADR-0011 — Contract-first enterprise ticket API
 
 - **Date:** 2026-12-09
-- **Status:** Accepted architecture. Java generation, compilation, and HTTP behavior verified. Python integration pending.
+- **Status:** Implemented and verified for synthetic loopback use.
 
 ## Context
 
@@ -38,4 +38,16 @@ On 2026-12-09, 11 Java tests passed offline. The startup tests verified that ord
 
 After the HTTP controller was added, all 17 Java tests passed offline. The MockMvc tests verified argument validation before lookup, exact success and error bodies, and that caller-supplied scope headers do not widen access. A separate Java loopback check exercised the same HTTP contract on real Tomcat.
 
-The Python adapter uses the existing optional HTTPX pin. It sends a single GET to the fixed IPv4 loopback host and route with a trusted configurable port. A five-second default deadline and 1 KiB default response limit bound the exchange. Its direct transport ignores proxy environment variables and does not follow redirects. It checks JSON media type and identity encoding before streaming the body, rejects duplicate JSON keys, and validates a successful ticket against the shared Python contract and requested ID. Only the exact documented unavailable response returns `None`. The 388-test offline Python suite includes synthetic transport tests for these behaviors and response cleanup on timeout or caller cancellation. Python interoperability over a real socket, child-process cleanup, and the executable JAR hash comparison remain pending.
+The Python adapter uses the existing optional HTTPX pin. It sends a single GET to the fixed IPv4 loopback host and route with a trusted configurable port. A five-second default deadline and 1 KiB default response limit bound the exchange. Its direct transport ignores proxy environment variables and does not follow redirects. It checks JSON media type and identity encoding before streaming the body, rejects duplicate JSON keys, and validates a successful ticket against the shared Python contract and requested ID. Only the exact documented unavailable response returns `None`. The 388-test offline Python suite includes synthetic transport tests for these behaviors and response cleanup on timeout or caller cancellation.
+
+With the reference toolchain, two clean builds passed all 17 Java tests and produced an executable JAR with the same SHA-256, `fbe6760191a55555ad7164f067585c061c1aea20bcd7c5784521fe45e1a0e051`. The Python client ran from a separate process and returned `OPEN` for `T-1042` and unavailable for `T-1043`, `T-2042`, and `T-9999`. The harness stopped the JAR child and confirmed that its loopback port closed.
+
+From the repository root, set `JAVA_HOME` to a Java 25 JDK for the current shell, then build and run the fixture API with the following commands. The server uses `127.0.0.1:8080` by default.
+
+```powershell
+$cache = Join-Path (Get-Location).ProviderPath '.cache/enterprise-api'
+$env:MAVEN_USER_HOME = Join-Path $cache 'maven-user'
+$repository = Join-Path $cache 'repository'
+.\services\enterprise-api\mvnw.cmd -f services/enterprise-api/pom.xml "-Dmaven.repo.local=$repository" -C clean verify
+& "$env:JAVA_HOME/bin/java.exe" -jar services/enterprise-api/target/enterprise-api-0.1.0.jar --spring.profiles.active=synthetic
+```

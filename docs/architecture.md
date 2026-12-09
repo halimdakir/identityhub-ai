@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-09
 
-**Scope:** Accepted project boundaries, the initial AI component decision and proposed system design. The current Python implementation covers request and classification-model validation, an asynchronous provider contract, explicit error types and an in-process classifier exercised with a deterministic fake.
+**Scope:** Accepted project boundaries, the implemented Python AI components and synthetic Java ticket API, and proposed system design.
 
 The [product overview](../README.md) describes business scenarios, target capabilities and implementation status. This document details component responsibilities, security boundaries and unresolved implementation decisions. Use the [ADR template](decisions/0000-template.md) when a consequential mechanism is selected.
 
@@ -12,11 +12,11 @@ The [product overview](../README.md) describes business scenarios, target capabi
 |---|---|
 | Accepted project requirements and boundaries | Keycloak owns identity management. Java owns business authorization, durable actions and approval enforcement; Python owns AI orchestration without independent authorization authority. Tenant isolation and explicit approval of agent-requested business writes are required. |
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
-| Accepted ADRs | [Offline classification](decisions/0002-offline-ticket-classification.md) · [Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) · [Classification CLI and local inference](decisions/0009-classification-cli-and-local-inference.md) · [Python service package layout](decisions/0010-python-service-package-layout.md) |
-| Implemented functionality | The Python classifier builds a bounded request, awaits the injected provider once, checks the response byte limit and validates the JSON result. The read-only ticket workflow validates model proposals and enforces synthetic caller scope at lookup. The optional MCP adapter exposes the same lookup over local stdio. |
-| Verified results | On 2026-12-09 all 364 offline tests passed with the optional dependencies available. The wheel built offline and returned an allowed ticket status over stdio. All 41 installed distributions matched the three dependency locks. |
+| Accepted ADRs | [Offline classification](decisions/0002-offline-ticket-classification.md) · [Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) · [Classification CLI and local inference](decisions/0009-classification-cli-and-local-inference.md) · [Python service package layout](decisions/0010-python-service-package-layout.md) · [Java ticket API](decisions/0011-enterprise-ticket-api.md) |
+| Implemented functionality | The Python classifier builds a bounded request, calls the injected provider once, and validates the response. The local MCP adapter exposes the synthetic lookup over stdio. The Java service exposes a read-only ticket API in an explicit loopback profile, and a bounded Python client reads it over HTTP. |
+| Verified results | On 2026-12-09 all 388 Python tests and 17 Java tests passed offline. Python exercised all four synthetic access outcomes against the executable Java JAR. Two clean JAR builds produced matching SHA-256 hashes. |
 
-The diagram and requirements below describe intended system behavior. The Python request and classification data contracts and dependency pins are implemented; service APIs and end-to-end operational verification remain pending.
+The diagram and requirements below describe the target system. Model-selected calls to the Java API and authenticated service integration are still planned.
 
 ## Product scope and engineering requirements
 
