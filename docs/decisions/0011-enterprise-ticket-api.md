@@ -1,7 +1,7 @@
 # ADR-0011 — Contract-first enterprise ticket API
 
 - **Date:** 2026-12-09
-- **Status:** Accepted architecture. Toolchain compatibility checked against release documentation. Build verification pending.
+- **Status:** Accepted architecture. Code generation and compilation verified on the pinned toolchain. HTTP verification pending.
 
 ## Context
 
@@ -32,4 +32,6 @@ A permitted read returns `200` with `ticket_id` and `status`. Invalid ID syntax 
 
 ## Verification
 
-The first build check must generate and compile the actual API and DTOs on Java 25. Subsequent JUnit and MockMvc tests cover fixture decisions, path validation before access, and exact response bodies. Real loopback checks cover profile activation, bind safety, Python interoperability, and process cleanup. Rebuild the JAR twice on the reference toolchain and compare hashes. Run the existing Python regression suite through the normal entry point.
+On 2026-12-09, Maven Wrapper selected Maven 3.10.2 and Temurin 25.0.5.1+2. The Spring generator parsed the YAML, and a clean compile produced the API interface and two DTOs with Java release 25. A subsequent offline compile passed from the local cache. The generated method carries the Jakarta `@Pattern` and `@Size` constraints, and generated DTOs use JSpecify nullability annotations.
+
+Subsequent JUnit and MockMvc tests cover fixture decisions, path validation before access, and exact response bodies. Real loopback checks cover profile activation, bind safety, Python interoperability, and process cleanup. Rebuild the JAR twice on the reference toolchain and compare hashes. Run the existing Python regression suite through the normal entry point.
