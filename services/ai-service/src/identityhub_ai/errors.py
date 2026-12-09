@@ -53,6 +53,6 @@ class TicketLookupExecutionError(Exception):
 
 
 class TicketLookupTimeoutError(TicketLookupExecutionError):
-    """The local MCP lookup exceeded its deadline."""
+    """The local ticket lookup exceeded its deadline."""
 
     _message = "Ticket lookup timed out."
