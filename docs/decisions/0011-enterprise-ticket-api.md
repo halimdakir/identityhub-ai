@@ -1,7 +1,7 @@
 # ADR-0011 — Contract-first enterprise ticket API
 
 - **Date:** 2026-12-09
-- **Status:** Accepted architecture. Code generation and compilation verified on the pinned toolchain. HTTP verification pending.
+- **Status:** Accepted architecture. Java generation, compilation, and HTTP behavior verified. Python integration pending.
 
 ## Context
 
@@ -36,4 +36,4 @@ On 2026-12-09, Maven Wrapper selected Maven 3.10.2 and Temurin 25.0.5.1+2. The S
 
 On 2026-12-09, 11 Java tests passed offline. The startup tests verified that ordinary startup has no web server or fixture lookup. With the synthetic profile explicitly active, a test connected to Tomcat on IPv4 loopback. Startup rejected the synthetic fallback profile, IPv4 and IPv6 wildcard addresses, and a non-loopback address.
 
-Subsequent MockMvc tests cover path validation before access and exact response bodies. Real loopback checks cover Python interoperability and subprocess cleanup. Rebuild the JAR twice on the reference toolchain and compare hashes. Run the existing Python regression suite through the normal entry point.
+After the HTTP controller was added, all 17 Java tests passed offline. The MockMvc tests verified argument validation before lookup, exact success and error bodies, and that caller-supplied scope headers do not widen access. A separate Java loopback check exercised the same HTTP contract on real Tomcat. The Python interoperability check, subprocess cleanup check, executable JAR hash comparison, and full Python regression run remain pending.
