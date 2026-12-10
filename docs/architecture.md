@@ -1,6 +1,6 @@
 # IdentityHub AI — Architecture
 
-**Updated:** 2026-12-09
+**Updated:** 2026-12-10
 
 **Scope:** Accepted project boundaries, the implemented Python AI components and synthetic Java ticket API, and proposed system design.
 
@@ -13,10 +13,10 @@ The [product overview](../README.md) describes business scenarios, target capabi
 | Accepted project requirements and boundaries | Keycloak owns identity management. Java owns business authorization, durable actions and approval enforcement; Python owns AI orchestration without independent authorization authority. Tenant isolation and explicit approval of agent-requested business writes are required. |
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
 | Accepted ADRs | [Offline classification](decisions/0002-offline-ticket-classification.md) · [Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) · [Classification CLI and local inference](decisions/0009-classification-cli-and-local-inference.md) · [Python service package layout](decisions/0010-python-service-package-layout.md) · [Java ticket API](decisions/0011-enterprise-ticket-api.md) |
-| Implemented functionality | The Python classifier builds a bounded request, calls the injected provider once, and validates the response. The local MCP adapter exposes the synthetic lookup over stdio. The Java service exposes a read-only ticket API in an explicit loopback profile, and a bounded Python client reads it over HTTP. |
-| Verified results | On 2026-12-09 all 388 Python tests and 17 Java tests passed offline. Python exercised all four synthetic access outcomes against the executable Java JAR. Two clean JAR builds produced matching SHA-256 hashes. |
+| Implemented functionality | The Python classifier builds a bounded request, calls the injected provider once, and validates the response. The local MCP adapter exposes the synthetic lookup over stdio, and trusted startup configuration can select the Java-backed handler without a synthetic fallback. The Java service exposes a read-only ticket API in an explicit loopback profile, and a bounded Python client reads it over HTTP. |
+| Verified results | On 2026-12-09 all 388 Python tests and 17 Java tests passed offline. Python exercised all four synthetic access outcomes against the executable Java JAR. Two clean JAR builds produced matching SHA-256 hashes. On 2026-12-10, the 14 focused Java/MCP tests and all 402 Python tests passed offline; the Java suite was not changed or rerun for this Python-only portion. |
 
-The diagram and requirements below describe the target system. Model-selected calls to the Java API and authenticated service integration are still planned.
+The diagram and requirements below describe the target system. The model-selected workflow and authenticated service integration are still planned.
 
 ## Product scope and engineering requirements
 
@@ -121,7 +121,7 @@ The following ADR topics include unresolved product design questions. The local 
 |---|---|
 | 0001 — Scope and boundaries | Document the accepted responsibility split and decide process/API boundaries; compare one Java API plus one Python service with further decomposition and single-language alternatives |
 | 0002 — Provider adapter | Initial offline design accepted; live-provider SDK, data handling and operational budgets remain to be selected and verified against a framework-based alternative |
-| [0003 — Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) | The synthetic lookup and its optional stdio adapter are implemented and verified with MCP `2026-07-28` and the official Python SDK `mcp==2.3.0`. |
+| [0003 — Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) | The synthetic lookup and its optional stdio adapter are implemented and verified with MCP `2026-07-28` and the official Python SDK `mcp==2.3.0`. Trusted startup selection can bind the same tool to the Java-backed handler. |
 | 0004 — Identity/tenant model | Shared realm versus realm per tenant; membership/ACL authority, scoped delegation, revocation and browser authentication |
 | 0005 — RAG data model | PostgreSQL/pgvector/full-text versus separate vector storage; schema/role ownership, migrations, ACL propagation and row-level security |
 | 0006 — Agent orchestration | Persisted bounded state machine versus LangGraph; authoritative approval schema, checkpoints, replay, recovery and retention |

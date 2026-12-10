@@ -22,6 +22,7 @@ from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLook
 _PROTOCOL_VERSION = "2026-07-28"
 _SERVER_MODULE = "identityhub_ai.mcp_adapter.server"
 _DEFAULT_LIMITS = TicketLookupLimits()
+_JAVA_LIMITS = TicketLookupLimits(timeout_seconds=10.0)
 _logger = logging.getLogger(__name__)
 
 
@@ -30,9 +31,13 @@ class TicketLookupDiscoveryError(RuntimeError):
 
 
 async def lookup_ticket(
-    arguments: TicketLookupArguments, *, limits: TicketLookupLimits = _DEFAULT_LIMITS,
+    arguments: TicketLookupArguments, *, limits: TicketLookupLimits | None = None, java_port: int | None = None,
 ) -> TicketLookupResult | None:
-    """Return one validated ticket status or an unavailable result."""
+    """Return one validated ticket status. A trusted Java port selects the HTTP backend."""
+    if java_port is not None and (type(java_port) is not int or not 1 <= java_port <= 65_535):
+        raise ValueError("Java lookup port must be an integer from 1 to 65535.")
+    if limits is None:
+        limits = _DEFAULT_LIMITS if java_port is None else _JAVA_LIMITS
     limits = TicketLookupLimits.model_validate(limits)
     started = perf_counter()
     loop = asyncio.get_running_loop()
@@ -49,7 +54,7 @@ async def lookup_ticket(
         outcome = "discovery_error"
         # Cancel this request while the SDK's pipe tasks can still flush its cancellation.
         async with asyncio.timeout_at(expires_at):
-            async with _open_ticket_lookup_client(limits.timeout_seconds) as client:
+            async with _open_ticket_lookup_client(limits.timeout_seconds, java_port=java_port) as client:
                 outcome = "protocol_error"
                 attempts = 1
                 try:
@@ -120,11 +125,16 @@ async def _stdio_transport(parameters: StdioServerParameters) -> AsyncIterator[T
 
 
 @asynccontextmanager
-async def _open_ticket_lookup_client(timeout_seconds: float = _DEFAULT_LIMITS.timeout_seconds) -> AsyncIterator[Client]:
+async def _open_ticket_lookup_client(
+    timeout_seconds: float = _DEFAULT_LIMITS.timeout_seconds, *, java_port: int | None = None,
+) -> AsyncIterator[Client]:
     # Start from the import root of this package in a source checkout or wheel install.
+    args = ["-E", "-s", "-B", "-m", _SERVER_MODULE]
+    if java_port is not None:
+        args.extend(["--java-port", str(java_port)])
     parameters = StdioServerParameters(
         command=sys.executable,
-        args=["-E", "-s", "-B", "-m", _SERVER_MODULE],
+        args=args,
         cwd=Path(__file__).resolve().parents[2],
     )
     async with Client(_stdio_transport(parameters), mode="auto", read_timeout_seconds=timeout_seconds) as client:

@@ -8,7 +8,7 @@ The platform combines retrieval-augmented generation (RAG), large language model
 
 Unlike a standalone chatbot, IdentityHub AI is designed to retrieve organization-specific information and interact with business services within the authenticated user's permissions. Sensitive actions require explicit approval before execution.
 
-> **Project status:** In development. The in-process Python classifier accepts ticket text and returns a validated classification through an injected asynchronous provider. Offline tests exercise this flow using synthetic tickets and deterministic responses.
+> **Project status:** In development. The in-process Python classifier accepts ticket text and returns a validated classification through an injected asynchronous provider. A read-only Java ticket API and a local MCP adapter are implemented for synthetic data. The model-selected end-to-end read remains in progress.
 
 ## Business problem
 
@@ -252,9 +252,9 @@ The dependency lock targets CPython 3.11 on Windows x64; the verified local inte
 .\services\ai-service\.venv\Scripts\python.exe -I -B -m pytest -c services/ai-service/pyproject.toml services/ai-service/tests -q -p no:cacheprovider
 ```
 
-The library example above was verified from the classifier wheel. With the optional Ollama and MCP dependencies available, the source suite passes 388 offline tests. Simulated Ollama exchanges cover classification, failures, response size limits, timeouts and cancellation. Eight scripted ticket lookup cases check tool selection, exact arguments and execution outcomes with synthetic access scopes. The local MCP adapter exposes the same read-only lookup over stdio and has subprocess tests for discovery, scoped results, protocol errors and cleanup. [Classifier contract](docs/decisions/0002-offline-ticket-classification.md) · [Ticket lookup evaluation](tests/evaluation/ticket-lookup-v1.md) · [MCP adapter](docs/decisions/0003-read-only-ticket-lookup.md#local-mcp-adapter)
+The library example above was verified from the classifier wheel. With the optional Ollama and MCP dependencies available, the source suite passes 402 offline tests. Simulated Ollama exchanges cover classification, failures, response size limits, timeouts and cancellation. Eight scripted ticket lookup cases check tool selection, exact arguments and execution outcomes with synthetic access scopes. The local MCP adapter exposes the same read-only lookup over stdio and has subprocess tests for discovery, scoped results, protocol errors and cleanup. [Classifier contract](docs/decisions/0002-offline-ticket-classification.md) · [Ticket lookup evaluation](tests/evaluation/ticket-lookup-v1.md) · [MCP adapter](docs/decisions/0003-read-only-ticket-lookup.md#local-mcp-adapter)
 
-The Java enterprise API exposes a read-only ticket lookup in its explicit loopback fixture profile. The Python client verified the permitted, forbidden, cross-tenant, and missing cases against the executable JAR. The Java suite passes 17 tests, and two clean JAR builds matched on the pinned toolchain. [Java ticket API and local run instructions](docs/decisions/0011-enterprise-ticket-api.md)
+The Java enterprise API exposes a read-only ticket lookup in its explicit loopback fixture profile. The Python client verified the permitted, forbidden, cross-tenant, and missing cases against the executable JAR. The Java suite passes 17 tests, and two clean JAR builds matched on the pinned toolchain. Trusted startup configuration can select the Java API as the MCP handler's backend; Java remains authoritative and there is no synthetic fallback. Selecting that backend requires the optional HTTPX dependency in addition to the MCP extra. [Java ticket API and local run instructions](docs/decisions/0011-enterprise-ticket-api.md)
 
 In a six-call CPU benchmark, all replies passed schema validation. On five distinct synthetic tickets the model matched all five categories and four priorities. The same ticket took 8.046 seconds cold and 2.041 seconds warm. [Benchmark results and settings](tests/evaluation/ollama-cpu-baseline.md) · [Benchmark cases and policy](data/synthetic/ticket-classification-v1.json)
 

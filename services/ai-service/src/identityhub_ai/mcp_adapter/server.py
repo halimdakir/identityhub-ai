@@ -1,5 +1,6 @@
 """Expose the synthetic ticket lookup through one local MCP tool."""
 
+import argparse
 import asyncio
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
@@ -93,11 +94,22 @@ def _lookup_fixture() -> tuple[SyntheticTicketLookup, SyntheticCallerContext]:
     return lookup, caller
 
 
-async def main() -> None:
-    lookup, caller = _lookup_fixture()
-    server = create_ticket_lookup_server(lookup, caller=caller)
+async def main(java_port: int | None = None) -> None:
+    if java_port is None:
+        lookup, caller = _lookup_fixture()
+        server = create_ticket_lookup_server(lookup, caller=caller)
+    else:
+        # HTTPX is needed only when the operator explicitly selects Java.
+        from identityhub_ai.tools.java_ticket_lookup import JavaTicketLookup, JavaTicketLookupConfig
+
+        server = create_java_ticket_lookup_server(JavaTicketLookup(JavaTicketLookupConfig(port=java_port)))
     await serve_stdio(server)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description="Serve the synthetic ticket lookup over MCP stdio.", allow_abbrev=False)
+    parser.add_argument("--java-port", type=int, help="Select the Java backend at this IPv4 loopback port.")
+    options = parser.parse_args()
+    if options.java_port is not None and not 1 <= options.java_port <= 65_535:
+        parser.error("--java-port must be from 1 to 65535")
+    asyncio.run(main(options.java_port))
