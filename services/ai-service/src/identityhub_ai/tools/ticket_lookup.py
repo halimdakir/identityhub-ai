@@ -27,3 +27,18 @@ class TicketLookupResult(BaseModel):
 
     ticket_id: _TicketId
     status: TicketStatus
+
+
+class TicketLookupAnswer(BaseModel):
+    """Deterministic answer for one validated lookup decision."""
+
+    model_config = _LOOKUP_CONFIG
+
+    ticket_id: _TicketId
+    status: TicketStatus | None
+
+    @property
+    def text(self) -> str:
+        if self.status is None:
+            return f"Ticket {self.ticket_id} is unavailable."
+        return f"Ticket {self.ticket_id} is {self.status}."

@@ -8,7 +8,7 @@ import pytest
 from identityhub_ai.errors import InvalidModelResponseError, TicketLookupExecutionError
 from identityhub_ai.providers.fake_provider import FakeProvider
 from identityhub_ai.tools.synthetic_ticket_lookup import SyntheticCallerContext, SyntheticTicketLookup
-from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLookupResult
+from identityhub_ai.tools.ticket_lookup import TicketLookupAnswer, TicketLookupArguments
 from identityhub_ai.tools.ticket_lookup_proposal import NoToolDecision
 from identityhub_ai.tools.ticket_lookup_workflow import TicketLookupWorkflow
 
@@ -25,24 +25,30 @@ async def test_scripted_ticket_lookup(case: dict, caplog: pytest.LogCaptureFixtu
     caller = SyntheticCallerContext(scope["tenant_id"], frozenset(scope["permitted_ticket_ids"]))
     tickets = {(row["tenant"], row["id"]): row["status"] for row in _DATA["tickets"]}
     lookup = Mock(spec_set=SyntheticTicketLookup, wraps=SyntheticTicketLookup(tickets))
+
+    async def read_ticket(arguments: TicketLookupArguments):
+        return lookup.lookup(arguments, caller=caller)
+
     provider = FakeProvider(json.dumps(case["scripted_reply"]))
-    workflow = TicketLookupWorkflow(provider, lookup)
+    workflow = TicketLookupWorkflow(provider, read_ticket)
 
     outcome = case["expected_outcome"]
     if outcome == "invalid_response":
         with pytest.raises(InvalidModelResponseError):
-            await workflow.run(case["question"], caller=caller)
+            await workflow.run(case["question"])
     elif outcome == "lookup_error":
         with pytest.raises(TicketLookupExecutionError, match=r"^Ticket lookup failed\.$"):
-            await workflow.run(case["question"], caller=caller)
+            await workflow.run(case["question"])
     else:
-        result = await workflow.run(case["question"], caller=caller)
+        result = await workflow.run(case["question"])
         if case["expected_decision"] == "no_tool":
             assert isinstance(result, NoToolDecision)
         elif outcome == "unavailable":
-            assert result is None
+            assert result == TicketLookupAnswer(
+                ticket_id=case["expected_arguments"]["ticket_id"], status=None,
+            )
         else:
-            assert result == TicketLookupResult.model_validate(case["expected_result"])
+            assert result == TicketLookupAnswer.model_validate(case["expected_result"])
 
     if case["expected_decision"] == "lookup_ticket":
         arguments = TicketLookupArguments.model_validate(case["expected_arguments"])

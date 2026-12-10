@@ -11,14 +11,15 @@ from identityhub_ai.errors import (
     ProviderError,
     ProviderTimeoutError,
     TicketLookupExecutionError,
+    TicketLookupTimeoutError,
 )
 from identityhub_ai.model_provider import ModelProvider
 from identityhub_ai.model_request import ModelRequest
 from identityhub_ai.providers.fake_provider import FakeProvider
 from identityhub_ai.tools.synthetic_ticket_lookup import SyntheticCallerContext, SyntheticTicketLookup
-from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLookupResult
+from identityhub_ai.tools.ticket_lookup import TicketLookupAnswer, TicketLookupArguments
 from identityhub_ai.tools.ticket_lookup_proposal import NoToolDecision
-from identityhub_ai.tools.ticket_lookup_workflow import TicketLookupWorkflow
+from identityhub_ai.tools.ticket_lookup_workflow import TicketLookupReader, TicketLookupWorkflow
 
 
 _LOOKUP = '{"decision":"lookup_ticket","arguments":{"ticket_id":"T-1042"}}'
@@ -37,10 +38,16 @@ def lookup() -> Mock:
     return Mock(spec_set=SyntheticTicketLookup, wraps=store)
 
 
+def _reader(lookup: SyntheticTicketLookup) -> TicketLookupReader:
+    async def read_ticket(arguments: TicketLookupArguments):
+        return lookup.lookup(arguments, caller=_CALLER)
+    return read_ticket
+
+
 @pytest.mark.asyncio
-async def test_valid_proposal_dispatches_one_lookup(lookup: Mock) -> None:
+async def test_valid_proposal_dispatches_one_lookup_and_returns_fixed_answer(lookup: Mock) -> None:
     provider = FakeProvider(_LOOKUP)
-    result = await TicketLookupWorkflow(provider, lookup).run(_QUESTION, caller=_CALLER)
+    result = await TicketLookupWorkflow(provider, _reader(lookup)).run(_QUESTION)
 
     assert provider.call_count == 1
     assert provider.last_request is not None
@@ -48,23 +55,38 @@ async def test_valid_proposal_dispatches_one_lookup(lookup: Mock) -> None:
     assert "AtlasCo" not in repr(provider.last_request.model_dump())
     assert "T-2042" not in repr(provider.last_request.model_dump())
     lookup.lookup.assert_called_once_with(TicketLookupArguments(ticket_id="T-1042"), caller=_CALLER)
-    assert result == TicketLookupResult(ticket_id="T-1042", status="OPEN")
+    assert result == TicketLookupAnswer(ticket_id="T-1042", status="OPEN")
+    assert result.text == "Ticket T-1042 is OPEN."
 
 
 @pytest.mark.asyncio
-async def test_valid_proposal_for_another_tenant_returns_no_data(lookup: Mock) -> None:
+async def test_valid_proposal_for_another_tenant_returns_unavailable_answer(lookup: Mock) -> None:
     provider = FakeProvider(_LOOKUP.replace("T-1042", "T-2042"))
-    result = await TicketLookupWorkflow(provider, lookup).run(_QUESTION, caller=_CALLER)
+    result = await TicketLookupWorkflow(provider, _reader(lookup)).run(
+        "What is the status of ticket T-2042?",
+    )
 
     assert provider.call_count == 1
     lookup.lookup.assert_called_once_with(TicketLookupArguments(ticket_id="T-2042"), caller=_CALLER)
-    assert result is None
+    assert result == TicketLookupAnswer(ticket_id="T-2042", status=None)
+    assert result.text == "Ticket T-2042 is unavailable."
+
+
+@pytest.mark.asyncio
+async def test_repeated_single_ticket_id_still_allows_the_lookup(lookup: Mock) -> None:
+    provider = FakeProvider(_LOOKUP)
+    result = await TicketLookupWorkflow(provider, _reader(lookup)).run(
+        "T-1042 again: what is the status of ticket T-1042?",
+    )
+
+    lookup.lookup.assert_called_once_with(TicketLookupArguments(ticket_id="T-1042"), caller=_CALLER)
+    assert result == TicketLookupAnswer(ticket_id="T-1042", status="OPEN")
 
 
 @pytest.mark.asyncio
 async def test_no_tool_decision_skips_lookup(lookup: Mock) -> None:
     provider = FakeProvider('{"decision":"no_tool"}')
-    result = await TicketLookupWorkflow(provider, lookup).run("What are the support hours?", caller=_CALLER)
+    result = await TicketLookupWorkflow(provider, _reader(lookup)).run("What are the support hours?")
 
     assert provider.call_count == 1
     lookup.lookup.assert_not_called()
@@ -72,18 +94,32 @@ async def test_no_tool_decision_skips_lookup(lookup: Mock) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("reply", [
-    '{"decision":"unknown_tool"}',
-    '{"decision":"lookup_ticket","arguments":{"ticket_id":"T-1042","tenant_id":"BorealWorks"}}',
+@pytest.mark.parametrize(("question", "reply"), [
+    pytest.param(_QUESTION, '{"decision":"unknown_tool"}', id="unknown-tool"),
+    pytest.param(
+        _QUESTION,
+        '{"decision":"lookup_ticket","arguments":{"ticket_id":"T-1042","tenant_id":"BorealWorks"}}',
+        id="forged-tenant",
+    ),
+    pytest.param("What are the support hours?", _LOOKUP, id="no-ticket-id"),
+    pytest.param("What is the status of T-1042 and T-2042?", _LOOKUP, id="two-ticket-ids"),
+    pytest.param(_QUESTION, _LOOKUP.replace("T-1042", "T-2042"), id="proposal-not-in-question"),
+    pytest.param("What is the status of XT-1042?", _LOOKUP, id="embedded-ticket-id"),
+    pytest.param("What is the status of T-10420?", _LOOKUP, id="longer-ticket-id"),
 ])
-async def test_invalid_proposal_skips_lookup(lookup: Mock, reply: str) -> None:
+async def test_proposal_not_grounded_in_one_question_id_skips_lookup(
+    lookup: Mock, caplog: pytest.LogCaptureFixture, question: str, reply: str,
+) -> None:
+    caplog.set_level(logging.INFO, logger=_LOGGER)
     provider = FakeProvider(reply)
-    workflow = TicketLookupWorkflow(provider, lookup)
-    with pytest.raises(InvalidModelResponseError):
-        await workflow.run(_QUESTION, caller=_CALLER)
+    workflow = TicketLookupWorkflow(provider, _reader(lookup))
+    with pytest.raises(InvalidModelResponseError, match=r"^Model response is invalid\.$"):
+        await workflow.run(question)
 
     assert provider.call_count == 1
     lookup.lookup.assert_not_called()
+    record, = caplog.records
+    assert (record.outcome, record.provider_attempts, record.lookup_attempts) == ("invalid_response", 1, 0)
 
 
 @pytest.mark.asyncio
@@ -102,12 +138,16 @@ async def test_failed_request_reports_safe_outcome_and_attempt_counts(
     provider.generate.return_value = _PRIVATE_DETAIL if stage == "invalid_response" else _LOOKUP
     if stage == "provider_error":
         provider.generate.side_effect = RuntimeError(_PRIVATE_DETAIL)
+    reader = _reader(lookup)
     if stage == "lookup_error":
-        lookup.lookup.side_effect = RuntimeError(_PRIVATE_DETAIL)
+        async def failed_reader(arguments: TicketLookupArguments):
+            lookup.lookup(arguments, caller=_CALLER)
+            raise RuntimeError(_PRIVATE_DETAIL)
+        reader = failed_reader
     question = " " if stage == "invalid_input" else _QUESTION
 
     with pytest.raises(error) as caught:
-        await TicketLookupWorkflow(provider, lookup).run(question, caller=_CALLER)
+        await TicketLookupWorkflow(provider, reader).run(question)
 
     assert str(caught.value) == message
     assert provider.generate.await_count == provider_attempts
@@ -122,6 +162,51 @@ async def test_failed_request_reports_safe_outcome_and_attempt_counts(
     assert record.exc_info is None
     for private_value in (_PRIVATE_DETAIL, _QUESTION, _CALLER.tenant_id, "T-1042"):
         assert private_value not in repr(vars(record))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("returned_ticket", "outcome"), [
+    (None, "unavailable"),
+    ({"ticket_id": "T-2042", "status": "CLOSED"}, "lookup_error"),
+])
+async def test_reader_result_must_match_the_requested_ticket(
+    caplog: pytest.LogCaptureFixture, returned_ticket: dict[str, str] | None, outcome: str,
+) -> None:
+    caplog.set_level(logging.INFO, logger=_LOGGER)
+
+    async def read_ticket(arguments: TicketLookupArguments):
+        assert arguments.ticket_id == "T-1042"
+        if returned_ticket is None:
+            return None
+        return returned_ticket
+
+    workflow = TicketLookupWorkflow(FakeProvider(_LOOKUP), read_ticket)
+    if outcome == "unavailable":
+        result = await workflow.run(_QUESTION)
+        assert result == TicketLookupAnswer(ticket_id="T-1042", status=None)
+    else:
+        with pytest.raises(TicketLookupExecutionError, match=r"^Ticket lookup failed\.$"):
+            await workflow.run(_QUESTION)
+
+    record, = caplog.records
+    assert record.outcome == outcome
+    assert record.lookup_attempts == 1
+
+
+@pytest.mark.asyncio
+async def test_reader_timeout_keeps_its_fixed_error_and_outcome(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger=_LOGGER)
+
+    async def read_ticket(arguments: TicketLookupArguments):
+        raise TicketLookupTimeoutError()
+
+    with pytest.raises(TicketLookupTimeoutError, match=r"^Ticket lookup timed out\.$"):
+        await TicketLookupWorkflow(FakeProvider(_LOOKUP), read_ticket).run(_QUESTION)
+
+    record, = caplog.records
+    assert (record.outcome, record.lookup_attempts) == ("lookup_timeout", 1)
 
 
 @pytest.mark.asyncio
@@ -142,11 +227,11 @@ async def test_provider_deadline_prevents_lookup(
 
     provider = Mock(spec_set=ModelProvider)
     provider.generate.side_effect = stalled_provider
-    workflow = TicketLookupWorkflow(provider, lookup, provider_timeout_seconds=0.01)
+    workflow = TicketLookupWorkflow(provider, _reader(lookup), provider_timeout_seconds=0.01)
 
     async with asyncio.timeout(2):
         with pytest.raises(ProviderTimeoutError, match=r"^Model provider timed out\.$"):
-            await workflow.run(_QUESTION, caller=_CALLER)
+            await workflow.run(_QUESTION)
 
     provider.generate.assert_awaited_once()
     lookup.lookup.assert_not_called()
@@ -166,10 +251,10 @@ async def test_late_reply_before_timeout_callback_skips_lookup(lookup: Mock) -> 
 
     provider = Mock(spec_set=ModelProvider)
     provider.generate.side_effect = late_reply
-    workflow = TicketLookupWorkflow(provider, lookup, provider_timeout_seconds=1.0)
+    workflow = TicketLookupWorkflow(provider, _reader(lookup), provider_timeout_seconds=1.0)
     with patch.object(loop, "time", clock):
         with pytest.raises(ProviderTimeoutError):
-            await workflow.run(_QUESTION, caller=_CALLER)
+            await workflow.run(_QUESTION)
 
     provider.generate.assert_awaited_once()
     lookup.lookup.assert_not_called()
@@ -193,10 +278,10 @@ async def test_caller_cancellation_reaches_provider_and_runs_cleanup(
 
     provider = Mock(spec_set=ModelProvider)
     provider.generate.side_effect = stalled_provider
-    workflow = TicketLookupWorkflow(provider, lookup)
+    workflow = TicketLookupWorkflow(provider, _reader(lookup))
 
     async with asyncio.TaskGroup() as group:
-        task = group.create_task(workflow.run(_QUESTION, caller=_CALLER))
+        task = group.create_task(workflow.run(_QUESTION))
         await asyncio.wait_for(started.wait(), timeout=2)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

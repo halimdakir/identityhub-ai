@@ -1,23 +1,30 @@
-"""Use one model decision to dispatch a scoped synthetic ticket lookup."""
+"""Turn one model decision into one scoped ticket read and a fixed answer."""
 
 import asyncio
 import logging
+import re
 from time import perf_counter
+from typing import Protocol
 from uuid import uuid4
 
 from pydantic import ValidationError
 
 from identityhub_ai.errors import (
     InvalidLookupInputError,
+    InvalidModelResponseError,
     ProviderError,
     ProviderTimeoutError,
     TicketLookupExecutionError,
+    TicketLookupTimeoutError,
 )
 from identityhub_ai.model_provider import ModelProvider
 from identityhub_ai.model_request import ModelRequest
 from identityhub_ai.provider_deadline import generate_with_deadline, validate_provider_timeout
-from identityhub_ai.tools.synthetic_ticket_lookup import SyntheticCallerContext, SyntheticTicketLookup
-from identityhub_ai.tools.ticket_lookup import TicketLookupResult
+from identityhub_ai.tools.ticket_lookup import (
+    TicketLookupAnswer,
+    TicketLookupArguments,
+    TicketLookupResult,
+)
 from identityhub_ai.tools.ticket_lookup_proposal import NoToolDecision, parse_ticket_lookup_decision
 
 
@@ -29,21 +36,26 @@ _INSTRUCTIONS = (
     'To skip the lookup use {"decision":"no_tool"}.'
 )
 _POLICY = "Propose a lookup only for a ticket status question that names one ticket ID."
+_TICKET_ID = re.compile(r"(?<![A-Za-z0-9])T-[0-9]{4}(?![A-Za-z0-9])")
+
+
+class TicketLookupReader(Protocol):
+    """Trusted read boundary; the MCP client or a scoped test adapter implements it."""
+
+    async def __call__(self, arguments: TicketLookupArguments) -> TicketLookupResult | None: ...
 
 
 class TicketLookupWorkflow:
     def __init__(
-        self, provider: ModelProvider, lookup: SyntheticTicketLookup, *,
+        self, provider: ModelProvider, read_ticket: TicketLookupReader, *,
         provider_timeout_seconds: float = 5.0,
     ) -> None:
         self._provider = provider
-        self._lookup = lookup
+        self._read_ticket = read_ticket
         self._provider_timeout_seconds = validate_provider_timeout(provider_timeout_seconds)
 
-    async def run(
-        self, question: str, *, caller: SyntheticCallerContext,
-    ) -> TicketLookupResult | NoToolDecision | None:
-        """Return the lookup result, no-tool decision, or unavailable result."""
+    async def run(self, question: str) -> TicketLookupAnswer | NoToolDecision:
+        """Return a deterministic answer, no-tool decision, or fixed failure."""
         request_id = uuid4().hex
         started = perf_counter()
         provider_attempts = 0
@@ -73,15 +85,30 @@ class TicketLookupWorkflow:
                 outcome = "no_tool"
                 return decision
 
+            if _question_ticket_ids(question) != {decision.arguments.ticket_id}:
+                raise InvalidModelResponseError()
+
             outcome = "lookup_error"
             lookup_attempts = 1
             try:
-                result = self._lookup.lookup(decision.arguments, caller=caller)
+                result = await self._read_ticket(decision.arguments)
+                if result is not None:
+                    result = TicketLookupResult.model_validate(result)
+                    if result.ticket_id != decision.arguments.ticket_id:
+                        raise ValueError("The lookup result does not match the requested ticket.")
+            except TicketLookupTimeoutError:
+                outcome = "lookup_timeout"
+                raise
+            except TicketLookupExecutionError:
+                raise
             except Exception:
                 raise TicketLookupExecutionError() from None
 
             outcome = "unavailable" if result is None else "success"
-            return result
+            return TicketLookupAnswer(
+                ticket_id=decision.arguments.ticket_id,
+                status=None if result is None else result.status,
+            )
         except asyncio.CancelledError:
             outcome = "cancelled"
             raise
@@ -96,3 +123,7 @@ class TicketLookupWorkflow:
                     "outcome": outcome,
                 },
             )
+
+
+def _question_ticket_ids(question: str) -> frozenset[str]:
+    return frozenset(_TICKET_ID.findall(question))

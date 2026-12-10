@@ -8,7 +8,7 @@ The platform combines retrieval-augmented generation (RAG), large language model
 
 Unlike a standalone chatbot, IdentityHub AI is designed to retrieve organization-specific information and interact with business services within the authenticated user's permissions. Sensitive actions require explicit approval before execution.
 
-> **Project status:** In development. The in-process Python classifier accepts ticket text and returns a validated classification through an injected asynchronous provider. A read-only Java ticket API and a local MCP adapter are implemented for synthetic data. The model-selected end-to-end read remains in progress.
+> **Project status:** In development. The in-process Python classifier accepts ticket text and returns a validated classification through an injected asynchronous provider. A read-only Java ticket API and a local MCP adapter are implemented for synthetic data. A model-selected read now gates the proposed ticket ID against the question, reads through MCP and returns a fixed answer. Live model selection and authenticated identity remain in progress.
 
 ## Business problem
 
