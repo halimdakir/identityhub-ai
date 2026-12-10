@@ -1,6 +1,8 @@
 """Expose the synthetic ticket lookup through one local MCP tool."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING
 
 from mcp import MCPError, types
 from mcp.server import Server, ServerRequestContext
@@ -9,7 +11,10 @@ from pydantic import ValidationError
 from identityhub_ai.mcp_adapter.contracts import LOOKUP_TOOL_NAME, TicketLookupResponse
 from identityhub_ai.mcp_adapter.stdio import serve_stdio
 from identityhub_ai.tools.synthetic_ticket_lookup import SyntheticCallerContext, SyntheticTicketLookup
-from identityhub_ai.tools.ticket_lookup import TicketLookupArguments
+from identityhub_ai.tools.ticket_lookup import TicketLookupArguments, TicketLookupResult
+
+if TYPE_CHECKING:
+    from identityhub_ai.tools.java_ticket_lookup import JavaTicketLookup
 
 
 def create_ticket_lookup_server(
@@ -17,6 +22,20 @@ def create_ticket_lookup_server(
 ) -> Server:
     """Bind the lookup and synthetic caller scope when the server is created."""
 
+    async def read_ticket(arguments: TicketLookupArguments) -> TicketLookupResult | None:
+        return lookup.lookup(arguments, caller=caller)
+
+    return _create_server(read_ticket)
+
+
+def create_java_ticket_lookup_server(lookup: "JavaTicketLookup") -> Server:
+    """Bind the HTTP lookup whose caller scope and authorization live in Java."""
+    return _create_server(lookup.lookup)
+
+
+def _create_server(
+    read_ticket: Callable[[TicketLookupArguments], Awaitable[TicketLookupResult | None]],
+) -> Server:
     async def list_tools(
         _context: ServerRequestContext, _params: types.PaginatedRequestParams | None,
     ) -> types.ListToolsResult:
@@ -42,7 +61,7 @@ def create_ticket_lookup_server(
             return _tool_error("Invalid ticket lookup arguments.")
 
         try:
-            response = TicketLookupResponse(ticket=lookup.lookup(arguments, caller=caller))
+            response = TicketLookupResponse(ticket=await read_ticket(arguments))
         except ValidationError:
             return _tool_error("Invalid ticket lookup result.")
         except Exception:

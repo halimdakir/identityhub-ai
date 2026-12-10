@@ -35,3 +35,11 @@ The adapter uses the SDK's `Server` handlers to advertise the Pydantic schemas a
 The fixed server caps incoming frames at 16 KiB and outgoing frames at 32 KiB. It returns parse error `-32700` for malformed JSON or UTF-8, invalid request `-32600` for invalid envelopes or an oversized request frame, and internal error `-32603` for an oversized response frame. Closing an oversized request avoids waiting for its line ending. The optional extra declares the existing `anyio==4.16.0` pin because the adapter imports AnyIO directly.
 
 The offline suite passed 364 tests on 2026-12-09. Real stdio tests verified discovery, parity with the direct handler for scoped reads, correlated errors, rejected results, redacted diagnostics and child cleanup. The offline wheel build and a lookup from the extracted wheel also passed.
+
+## Model-selected lookup backed by Java
+
+The project owner approved retaining MCP for the model-selected read. Direct HTTP already reaches the Java API with fewer processes. MCP keeps the typed tool discovery and dispatch boundary in the flow. Trusted startup configuration will select the Java backend. That backend sends only the ticket ID to the fixed [Java loopback API](0011-enterprise-ticket-api.md), where the synthetic caller and authorization live. A Java or transport failure becomes a fixed tool error. A documented unavailable result remains a successful JSON response with a null ticket.
+
+The workflow will make at most one model call and one read. It will validate the structured proposal and require its ticket ID to match the one distinct ID in the question before dispatch. The final answer will come from the validated status or the unavailable result. The planned workflow audit record contains an opaque request ID, elapsed time, attempt counts, and a fixed outcome. The reusable cross-process check will use a deterministic model reply. Live local model inference requires separate authorization.
+
+The Java-backed handler is implemented. Both backends share one MCP registration, argument validator, and result envelope. In-process MCP tests with simulated HTTP verify schema parity, one forwarded read, unavailable and failure handling, and rejection of unknown tools and caller-supplied scope. Stdio startup selection and the model workflow remain pending.
