@@ -1,6 +1,8 @@
 """Async adapter for the local Ollama chat API."""
 
+from collections.abc import Mapping
 from contextlib import aclosing
+from copy import deepcopy
 
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -24,12 +26,19 @@ class _ChatReply(BaseModel):
 
 
 class OllamaProvider:
-    """Request a structured reply and leave classification validation to the caller."""
+    """Request one structured reply and leave response validation to the caller."""
 
     def __init__(
-        self, config: OllamaConfig, *, transport: httpx.AsyncBaseTransport | None = None,
+        self, config: OllamaConfig, *,
+        response_schema: Mapping[str, object] | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._config = OllamaConfig.model_validate(config)
+        self._response_schema = (
+            TicketClassification.model_json_schema()
+            if response_schema is None
+            else deepcopy(dict(response_schema))
+        )
         self._transport = transport
 
     async def generate(self, request: ModelRequest) -> str:
@@ -43,7 +52,7 @@ class OllamaProvider:
                 {"role": "user", "content": request.user_input},
             ],
             "stream": False,
-            "format": TicketClassification.model_json_schema(),
+            "format": self._response_schema,
             "options": {"num_predict": self._config.max_output_tokens},
         }
 

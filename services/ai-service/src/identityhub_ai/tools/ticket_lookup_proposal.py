@@ -29,6 +29,11 @@ TicketLookupDecision = Annotated[TicketLookupProposal | NoToolDecision, Field(di
 _DECISION = TypeAdapter(TicketLookupDecision)
 
 
+def ticket_lookup_decision_schema() -> dict[str, object]:
+    """Return the trusted JSON schema for one lookup decision."""
+    return _DECISION.json_schema()
+
+
 def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     fields: dict[str, object] = {}
     for key, value in pairs:

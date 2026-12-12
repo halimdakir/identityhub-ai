@@ -2,8 +2,12 @@ import json
 
 import pytest
 
+from identityhub_ai.classification.ticket_classification import TicketClassification
 from identityhub_ai.classification.ticket_classifier import TicketClassifier
 from identityhub_ai.providers.ollama_config import OllamaConfig
+from identityhub_ai.tools.ticket_lookup import TicketLookupAnswer, TicketLookupArguments, TicketLookupResult
+from identityhub_ai.tools.ticket_lookup_proposal import ticket_lookup_decision_schema
+from identityhub_ai.tools.ticket_lookup_workflow import TicketLookupWorkflow
 
 httpx = pytest.importorskip("httpx", reason="Ollama transport tests require the optional HTTPX lock")
 
@@ -45,9 +49,43 @@ async def test_classifies_through_simulated_ollama_chat() -> None:
     assert ticket not in system["content"]
     assert user == {"role": "user", "content": ticket}
     assert body["stream"] is False
-    assert body["format"]["required"] == ["category", "priority", "summary"]
-    assert body["format"]["additionalProperties"] is False
+    assert body["format"] == TicketClassification.model_json_schema()
     assert body["options"]["num_predict"] == 128
     assert result.model_dump() == {
         "category": "HARDWARE", "priority": "LOW", "summary": "Broken key.",
     }
+
+
+@pytest.mark.asyncio
+async def test_uses_a_trusted_lookup_schema_for_the_model_selected_workflow() -> None:
+    schema = ticket_lookup_decision_schema()
+    expected_schema = ticket_lookup_decision_schema()
+    outgoing: list[httpx.Request] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        outgoing.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": '{"decision":"lookup_ticket","arguments":{"ticket_id":"T-1042"}}',
+                },
+            },
+        )
+
+    provider = OllamaProvider(OllamaConfig(), response_schema=schema, transport=httpx.MockTransport(reply))
+    schema.clear()  # The provider keeps a trusted snapshot, not the caller's mutable object.
+
+    async def read_ticket(arguments: TicketLookupArguments) -> TicketLookupResult:
+        assert arguments == TicketLookupArguments(ticket_id="T-1042")
+        return TicketLookupResult(ticket_id="T-1042", status="OPEN")
+
+    result = await TicketLookupWorkflow(provider, read_ticket).run(
+        "What is the status of ticket T-1042?",
+    )
+
+    sent, = outgoing
+    body = json.loads(sent.content)
+    assert body["format"] == expected_schema
+    assert result == TicketLookupAnswer(ticket_id="T-1042", status="OPEN")
+    assert result.text == "Ticket T-1042 is OPEN."
