@@ -1,6 +1,6 @@
 # IdentityHub AI — Architecture
 
-**Updated:** 2026-12-10
+**Updated:** 2026-12-12
 
 **Scope:** Accepted project boundaries, the implemented Python AI components and synthetic Java ticket API, and proposed system design.
 
@@ -14,9 +14,9 @@ The [product overview](../README.md) describes business scenarios, target capabi
 | Proposed architecture | Service topology, tenant model, delegation mechanism, storage layout, workflow framework, client authentication and deployment details below require decisions before their implementation. |
 | Accepted ADRs | [Offline classification](decisions/0002-offline-ticket-classification.md) · [Read-only ticket lookup](decisions/0003-read-only-ticket-lookup.md) · [Classification CLI and local inference](decisions/0009-classification-cli-and-local-inference.md) · [Python service package layout](decisions/0010-python-service-package-layout.md) · [Java ticket API](decisions/0011-enterprise-ticket-api.md) |
 | Implemented functionality | The Python classifier builds a bounded request, calls the injected provider once, and validates the response. The local MCP adapter exposes the synthetic lookup over stdio, and trusted startup configuration can select the Java-backed handler without a synthetic fallback. The model-selected workflow requires the proposed ticket ID to be the only distinct ID in the question, reads through an injected asynchronous boundary, revalidates the result and returns a fixed answer with a safe audit outcome. The Ollama adapter defaults to the classification schema and accepts a trusted response schema. The Java service exposes a read-only ticket API in an explicit loopback profile, and a bounded Python client reads it over HTTP. |
-| Verified results | On 2026-12-09 all 388 Python tests and 17 Java tests passed offline. Python exercised all four synthetic access outcomes against the executable Java JAR. Two clean JAR builds produced matching SHA-256 hashes. On 2026-12-12, all 422 Python tests passed offline. The Java suite was not changed or rerun for these Python-only portions. |
+| Verified results | On 2026-12-09 all 388 Python tests and 17 Java tests passed offline. Python exercised all four synthetic access outcomes against the executable Java JAR. Two clean JAR builds produced matching SHA-256 hashes. On 2026-12-12, all 422 Python tests passed offline, and the reusable cross-process check passed against the executable JAR. It returned `OPEN` for permitted `T-1042`; forbidden `T-1043`, cross-tenant `T-2042` and missing `T-9999` returned unavailable. A stopped Java API produced the fixed lookup failure, and the check confirmed MCP child exit and Java port closure. The Java suite was not changed or rerun for these portions. |
 
-The diagram and requirements below describe the target system. The model-selected workflow is implemented for deterministic offline verification; live model evaluation and authenticated service integration are still planned.
+The diagram and requirements below describe the target system. The model-selected workflow is implemented for deterministic offline verification, including a reusable cross-process check through the real MCP child and executable Java JAR. Live model evaluation and authenticated service integration are still planned.
 
 ## Product scope and engineering requirements
 
