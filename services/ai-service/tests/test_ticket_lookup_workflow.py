@@ -292,3 +292,35 @@ async def test_caller_cancellation_reaches_provider_and_runs_cleanup(
     lookup.lookup.assert_not_called()
     record, = caplog.records
     assert (record.outcome, record.provider_attempts, record.lookup_attempts) == ("cancelled", 1, 0)
+
+
+@pytest.mark.asyncio
+async def test_caller_cancellation_during_lookup_runs_cleanup(
+    lookup: Mock, caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger=_LOGGER)
+    started = asyncio.Event()
+    cleaned_up = asyncio.Event()
+
+    async def stalled_reader(arguments: TicketLookupArguments) -> None:
+        lookup.lookup(arguments, caller=_CALLER)
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cleaned_up.set()
+        raise AssertionError("The test event should never be set")
+
+    workflow = TicketLookupWorkflow(FakeProvider(_LOOKUP), stalled_reader)
+
+    async with asyncio.TaskGroup() as group:
+        task = group.create_task(workflow.run(_QUESTION))
+        await asyncio.wait_for(started.wait(), timeout=2)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(task, timeout=2)
+
+    assert cleaned_up.is_set()
+    lookup.lookup.assert_called_once_with(TicketLookupArguments(ticket_id="T-1042"), caller=_CALLER)
+    record, = caplog.records
+    assert (record.outcome, record.provider_attempts, record.lookup_attempts) == ("cancelled", 1, 1)

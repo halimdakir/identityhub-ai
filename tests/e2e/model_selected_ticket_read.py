@@ -7,8 +7,8 @@ enterprise API JAR and a Java 25 runtime. From the repository root:
 
 Set JAVA_HOME to the pinned Java 25 JDK or pass --java. The check starts the
 fixture API on an ephemeral loopback port, uses the real MCP stdio client and a
-deterministic provider, then verifies access outcomes, failure handling and
-process cleanup.
+deterministic provider, then verifies access outcomes, cancellation and failure
+handling, rejected proposals and process cleanup.
 """
 
 import argparse
@@ -33,7 +33,7 @@ sys.path.insert(0, str(_SERVICE_SRC))
 try:
     import anyio
     import httpx  # noqa: F401  # The MCP server child needs HTTPX for the Java backend.
-    from identityhub_ai.errors import TicketLookupExecutionError
+    from identityhub_ai.errors import InvalidModelResponseError, TicketLookupExecutionError
     from identityhub_ai.mcp_adapter import client as mcp_client
     from identityhub_ai.providers.fake_provider import FakeProvider
     from identityhub_ai.tools.ticket_lookup import (
@@ -54,8 +54,7 @@ _PORT_CLOSE_TIMEOUT_SECONDS = 15.0
 _SERVER_MODULE = "identityhub_ai.mcp_adapter.server"
 _WORKFLOW_LOGGER = "identityhub_ai.ticket_lookup_workflow"
 # T-1043 is forbidden for the AtlasCo caller, T-2042 belongs to another tenant
-# and T-9999 is missing. The in-memory fixture would report IN_PROGRESS for
-# T-1043, so an unavailable answer also proves the Java backend answered.
+# and T-9999 is missing. Both backends return unavailable for all three cases.
 _ACCESS_CASES = (
     ("T-1042", "OPEN"),
     ("T-1043", None),
@@ -229,6 +228,31 @@ async def _wait_for_mcp_exit(process: Any) -> None:
     _expect(process.returncode, 0, "MCP server child exit code")
 
 
+async def _stop_mcp_children(processes: list[Any]) -> None:
+    """Terminate any MCP child that survived a failed verification."""
+    for process in processes:
+        if process.returncode is not None:
+            continue
+        try:
+            process.terminate()
+        except ProcessLookupError:
+            continue
+        try:
+            await asyncio.wait_for(process.wait(), _EXIT_TIMEOUT_SECONDS)
+        except TimeoutError:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+            try:
+                await asyncio.wait_for(process.wait(), _EXIT_TIMEOUT_SECONDS)
+            except TimeoutError:
+                print(
+                    "Warning: an MCP server child survived cleanup.",
+                    file=sys.stderr,
+                )
+
+
 async def _run_access_cases(
     port: int, recorder: _McpRecorder, audit: _Audit,
 ) -> None:
@@ -256,6 +280,74 @@ async def _run_access_cases(
         _expect(len(recorder.processes), before + 1, f"{ticket_id} MCP child count")
         await _wait_for_mcp_exit(recorder.processes[-1])
         print(f"{ticket_id}: {outcome} ({answer.text})")
+
+
+async def _run_cancelled_lookup_case(
+    port: int, recorder: _McpRecorder, audit: _Audit,
+) -> None:
+    audit.records.clear()
+    before = len(recorder.processes)
+    provider = FakeProvider(_proposal("T-1042"))
+    lookup_started = asyncio.Event()
+
+    async def read_ticket(arguments: TicketLookupArguments) -> TicketLookupResult | None:
+        lookup_started.set()
+        return await mcp_client.lookup_ticket(arguments, java_port=port)
+
+    task = asyncio.create_task(
+        TicketLookupWorkflow(provider, read_ticket).run(
+            "What is the status of ticket T-1042?",
+        ),
+    )
+    try:
+        async with asyncio.timeout(_STARTUP_TIMEOUT_SECONDS):
+            await asyncio.wait_for(lookup_started.wait(), _EXIT_TIMEOUT_SECONDS)
+            while len(recorder.processes) == before:
+                await asyncio.sleep(0.01)
+        task.cancel()
+        try:
+            await asyncio.wait_for(task, _EXIT_TIMEOUT_SECONDS)
+        except asyncio.CancelledError:
+            pass
+        else:
+            raise RuntimeError("A cancelled lookup completed normally.")
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    _expect(provider.call_count, 1, "Cancelled lookup provider attempts")
+    _expect(len(recorder.processes), before + 1, "Cancelled lookup MCP child count")
+    await _wait_for_mcp_exit(recorder.processes[-1])
+    workflow_event = _events(audit, _WORKFLOW_LOGGER)
+    _expect(workflow_event.outcome, "cancelled", "Cancelled lookup workflow outcome")
+    _expect(workflow_event.provider_attempts, 1, "Cancelled lookup provider attempts")
+    _expect(workflow_event.lookup_attempts, 1, "Cancelled lookup lookup attempts")
+    print("Cancelled lookup: MCP child exited after cleanup.")
+
+
+async def _run_rejected_proposal_case(
+    port: int, recorder: _McpRecorder, audit: _Audit,
+) -> None:
+    audit.records.clear()
+    before = len(recorder.processes)
+    provider = FakeProvider(_proposal("T-2042"))
+    try:
+        await TicketLookupWorkflow(provider, _reader(port)).run(
+            "What is the status of ticket T-1042?",
+        )
+    except InvalidModelResponseError as error:
+        _expect(str(error), "Model response is invalid.", "Fixed invalid-response failure")
+    else:
+        raise RuntimeError("A proposal for a different ticket was not rejected.")
+
+    _expect(provider.call_count, 1, "Rejected proposal provider attempts")
+    _expect(len(recorder.processes), before, "Rejected proposal MCP child count")
+    workflow_event = _events(audit, _WORKFLOW_LOGGER)
+    _expect(workflow_event.outcome, "invalid_response", "Rejected proposal workflow outcome")
+    _expect(workflow_event.provider_attempts, 1, "Rejected proposal provider attempts")
+    _expect(workflow_event.lookup_attempts, 0, "Rejected proposal lookup attempts")
+    print("Rejected proposal: no MCP child launched.")
 
 
 async def _run_failure_case(
@@ -286,7 +378,7 @@ async def _run_failure_case(
 
 
 def _verify_launches(recorder: _McpRecorder, port: int) -> None:
-    _expect(len(recorder.processes), len(_ACCESS_CASES) + 1, "Total MCP child count")
+    _expect(len(recorder.processes), len(_ACCESS_CASES) + 2, "Total MCP child count")
     for command in recorder.commands:
         _expect(
             command[1:6],
@@ -316,6 +408,8 @@ async def _check(java: Path, jar: Path) -> None:
             drain = asyncio.create_task(_drain_output(child.stdout))
             try:
                 await _run_access_cases(port, recorder, audit)
+                await _run_cancelled_lookup_case(port, recorder, audit)
+                await _run_rejected_proposal_case(port, recorder, audit)
             finally:
                 await _stop_java(child)
                 try:
@@ -328,10 +422,13 @@ async def _check(java: Path, jar: Path) -> None:
             await _run_failure_case(port, recorder, audit)
             _verify_launches(recorder, port)
     finally:
-        recorder.restore()
-        for logger, level in previous_levels:
-            logger.removeHandler(audit)
-            logger.setLevel(level)
+        try:
+            await _stop_mcp_children(recorder.processes)
+        finally:
+            recorder.restore()
+            for logger, level in previous_levels:
+                logger.removeHandler(audit)
+                logger.setLevel(level)
 
 
 def _resolve_java(parser: argparse.ArgumentParser, value: str | None) -> Path:
